@@ -224,7 +224,7 @@
     if (it.action === 'renseignerActivite') return '🔁 Activité en continu — ' + (p.date || 'aujourd\'hui');
     if (it.action === 'submitSensibilisation') return '📣 Sensibilisation — ' + (p.theme || 'sans thème') + ' · ' + ((Number(p.adultesHommes) || 0) + (Number(p.adultesFemmes) || 0) + (Number(p.enfantsGarcons) || 0) + (Number(p.enfantsFilles) || 0)) + ' personne(s)';
     if (it.action === 'submitCollecte') return '📝 Questionnaire rempli — ' + (p.lieu || 'sans lieu précisé');
-    if (it.action === 'saveFicheNotif') { var d = p.donnees || {}; return '📋 Fiche de notification — ' + (d.nomPatient || 'sans nom') + (d.maladie ? ' · ' + (d.maladie === 'Autre' ? (d.maladieAutre || 'autre') : d.maladie) : ''); }
+    if (it.action === 'saveFicheNotif') { var d = p.donnees || {}; if (d.typeFiche === 'pfa') return '📋 Fiche PFA (09_BJ) — ' + (d.nomMalade || 'sans nom') + (d.village ? ' · ' + d.village : ''); return '📋 Fiche de notification — ' + (d.nomPatient || 'sans nom') + (d.maladie ? ' · ' + (d.maladie === 'Autre' ? (d.maladieAutre || 'autre') : d.maladie) : ''); }
     if (it.action === 'markNotificationRead' || it.action === 'marquerToutesNotificationsLues') return '🔔 ' + (it.action === 'markNotificationRead' ? 'Notification marquée comme lue' : 'Notifications marquées comme lues');
     if (it.action === 'tacheEnregistrerCas') return '🗂️ Cas recensé — ' + (p.date || 'aujourd\'hui');
     if (it.action === 'tacheSaisirSuivi') return '📝 Suivi de cas — ' + (p.jour || 'aujourd\'hui') + (p.seance > 1 ? ' (séance ' + p.seance + ')' : '');

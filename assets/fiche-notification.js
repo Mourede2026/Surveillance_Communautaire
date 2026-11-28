@@ -31,7 +31,7 @@
   // `validation` : fiche demandée à l'ASCQ pour VALIDER une alerte / confirmer un décès du relais communautaire.
   let typeCourant = 'maladie', formS = null, validation = null;
   let signatures = {};   // signature (PNG de « Mon compte ») de chaque notificateur, pour le PDF
-  const TYPES_LIB = { maladie: 'Maladie sous surveillance (fiche générique 1_BJ)', deces_maternel: 'Décès maternel (fiche 3_BJ)', deces_neonatal: 'Décès néonatal (fiche 4_BJ)', autres_deces: 'Autres décès (fiche 02_BJ)' };
+  const TYPES_LIB = { maladie: 'Maladie sous surveillance (fiche générique 1_BJ)', deces_maternel: 'Décès maternel (fiche 3_BJ)', deces_neonatal: 'Décès néonatal (fiche 4_BJ)', autres_deces: 'Autres décès (fiche 02_BJ)', pfa: 'PFA — investigation d\u2019un cas de paralysie flasque aiguë (fiche 09_BJ)' };
   let mesArrs = [], mesVillages = [], anneeSynthese = '';  // arrondissements / villages du périmètre du compte
 
   // ---------------- utilitaires ----------------
@@ -189,7 +189,8 @@
   function valeursParDefautSchema() {
     const u = ctx.user, v = valeursParDefaut();
     return Object.assign({}, v, { depResidence: '', comResidence: '', depNotif: u.DepartementNom || '', zsNotif: u.ZoneSanitaireNom || '', comNotif: u.Role === 'ASCQ' ? (u.CommuneNom || '') : '',
-      dateEnquete: v.dateNotification, arrondissementId: mesArrs.length === 1 ? mesArrs[0].ID : '' });
+      dateEnquete: v.dateNotification, arrondissementId: mesArrs.length === 1 ? mesArrs[0].ID : '',
+      enqNom: v.notifNom, enqTitre: v.notifQualif, enqTel: v.notifTel });   // fiche PFA 09_BJ : enquêteur = compte connecté (modifiable)
   }
   function monterSchema(type, valeurs) {
     formS = FicheForm.monter(document.getElementById('fnFormS'), type, { arrs: mesArrs, valeurs: valeurs, onSubmit: d => enregistrer(type, d), onReset: () => { if (confirm('Vider le formulaire ?')) nouvelleFiche(); } });
@@ -309,7 +310,9 @@
     try {
       const donnees = liste.map(f => Object.assign({}, lireDonnees(f)));
       const nettoyer = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
-      const nom = liste.length === 1
+      const nom = liste.length === 1 && donnees[0].typeFiche === 'pfa'
+        ? 'Fiche_PFA_09_BJ_' + [nettoyer(donnees[0].nomMalade), donnees[0].semaine ? 'S' + donnees[0].semaine + '-' + (donnees[0].annee || '') : ''].filter(Boolean).join('_') + '.pdf'
+        : liste.length === 1
         ? 'Fiche_notification_' + [nettoyer(donnees[0].maladie === 'Autre' ? donnees[0].maladieAutre : donnees[0].maladie), nettoyer(donnees[0].nomPatient), donnees[0].semaine ? 'S' + donnees[0].semaine + '-' + (donnees[0].annee || '') : ''].filter(Boolean).join('_') + '.pdf'
         : 'Fiches_notification_' + liste.length + '_cas.pdf';
       await window.FicheNotifPdf.preparer(donnees);
@@ -380,10 +383,11 @@
       const file = await window.HorsLigne.enAttente();
       enAttente = file.filter(i => i.action === 'saveFicheNotif' && i.payload && i.payload.donnees).map(i => {
         const d = i.payload.donnees, age = [d.ageAns ? d.ageAns + ' an(s)' : '', d.ageMois ? d.ageMois + ' mois' : '', d.ageJours ? d.ageJours + ' j' : ''].filter(Boolean).join(' ');
+        const SX = d.typeFiche && d.typeFiche !== 'maladie' ? FicheSchemas.get(d.typeFiche) : null, rs = SX && SX.resumeur ? SX.resumeur(d) : null;
         const dt = new Date(i.creeLe), p2 = n => String(n).padStart(2, '0');
         return { ID: 'att:' + i.id, _attente: true, _refus: i.statut === 'erreur' ? i.erreur : '', _modif: !!i.payload.id, _itemId: i.id, Donnees: JSON.stringify(d),
-          Maladie: d.maladie === 'Autre' ? (d.maladieAutre || 'Autre') : (d.maladie || ''), NomPatient: d.nomPatient || '', Sexe: d.sexe || '', Age: age, Village: d.village || '', ArrondissementNom: d.arrondissement || '',
-          SemaineEpi: d.semaine || '', Annee: d.annee || '', Evolution: d.evolution || '', Classification: d.classification || '',
+          Maladie: rs ? rs.maladie : (SX ? SX.court : (d.maladie === 'Autre' ? (d.maladieAutre || 'Autre') : (d.maladie || ''))), NomPatient: rs ? rs.nom : (d.nomPatient || ''), Sexe: rs ? rs.sexe : (d.sexe || ''), Age: rs ? rs.age : age, Village: rs ? rs.village : (d.village || ''), ArrondissementNom: d.arrondissement || '',
+          SemaineEpi: d.semaine || '', Annee: d.annee || '', Evolution: rs ? rs.evolution : (d.evolution || ''), Classification: rs ? rs.classification : (d.classification || ''),
           DateSaisie: dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate()) + ' ' + p2(dt.getHours()) + ':' + p2(dt.getMinutes()) + ':00' };
       });
     } catch (e) { enAttente = []; }

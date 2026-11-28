@@ -1,5 +1,6 @@
 /**
- * Export PDF de la fiche officielle « 1_BJ_FORMULAIRE GENERIQUE DE NOTIFICATION DES MALADIES SOUS SURVEILLANCE ».
+ * Export PDF de la fiche officielle « 1_BJ_FORMULAIRE GENERIQUE DE NOTIFICATION DES MALADIES SOUS SURVEILLANCE »
+ * (et, dans ce même fichier, des fiches décès 3_BJ / 4_BJ / 02_BJ et de la fiche d'investigation PFA 09_BJ sur 2 pages).
  * Une fiche = UNE page A4, avec le canevas imprimé en noir et les informations saisies en BLEU, en écriture
  * « à la main » (Helvetica italique légèrement irrégulière, cases cochées d'une croix tracée au stylo).
  * La partie « Pour le Laboratoire » reste vierge ; « Fiche saisie », « Numéro EPID » et « Signature » aussi
@@ -444,7 +445,257 @@
     return p;
   }
 
-  function dessiner(doc, d) { return (d && d.typeFiche && d.typeFiche !== 'maladie' && global.FicheSchemas && global.FicheSchemas.get(d.typeFiche)) ? dessinerSchema(doc, d) : dessinerFiche(doc, d); }
+  // =====================================================================================================
+  // Fiche 09_BJ « FORMULAIRE D’INVESTIGATION DES CAS DE PARALYSIE FLASQUE AIGUE » (PFA) : canevas officiel sur DEUX pages A4
+  // (page 1 : identification → prélèvement des selles ; page 2 : résultats du laboratoire, examen de suivi, classification
+  // finale, enquêteur). Canevas imprimé en noir, informations saisies en bleu « à la main ».
+  // Réservés (laissés vierges) : « Utilisation officielle seulement — Numéro EPID » et « Reçu le … par le Programme National ».
+  // =====================================================================================================
+  function dessinerPfa(doc, d) {
+    d = d || {};
+    var p = doc.page(), M = 26, W = p.l - 2 * M, R = M + W, T = 7.8, ROW = 15.6;
+    var rnd = prng(hash(JSON.stringify(d, function (k, v) { return (k === '__sigImg' || k === '__signature') ? undefined : v; })));
+    var x = M, y = 0;
+    var v = function (k) { return texte(d[k]); };
+    var coches = function (k) { return Array.isArray(d[k]) ? d[k] : []; };
+    function lab(s, o) { o = o || {}; var w = p.texte(x, y, s, { taille: o.taille || T, gras: o.gras, couleur: NOIR }); x += w + (o.apres === undefined ? 2.5 : o.apres); return w; }
+    function tiny(x0, y0, s, o) { o = o || {}; return p.texte(x0, y0, s, { taille: o.taille || 5.6, gras: o.gras, couleur: NOIR, align: o.align }); }
+    function main(x0, y0, s, max, taille, centre) {
+      s = texte(s); if (!s) return;
+      var t = taille || 9; while (t > 5.4 && largeur(s, t) > max) t -= 0.3;
+      while (s.length > 1 && largeur(s, t) > max) s = s.slice(0, -2) + '\u2026';
+      var w = largeur(s, t), xx = centre ? x0 + (max - w) / 2 : x0;
+      p.texte(xx, y0 + (rnd() - 0.5) * 0.9, s, { taille: t, oblique: true, couleur: BLEU, angle: (rnd() - 0.5) * 1.8 });
+    }
+    function fld(w, val, o) { o = o || {}; p.ligne(x, y + 1.7, x + w, y + 1.7, { couleur: TRAIT, epaisseur: 0.4 }); main(x + 1.5, y - 0.3, val, w - 3, o.taille); x += w + (o.apres === undefined ? 6 : o.apres); }
+    function croix(bx, by, s) {
+      var j = function () { return (rnd() - 0.5) * 0.9; };
+      p.ligne(bx - 0.9 + j(), by - 0.6 + j(), bx + s + 1 + j(), by + s + 0.9 + j(), { couleur: BLEU, epaisseur: 1.05, arrondi: true });
+      p.ligne(bx + s + 0.7 + j(), by - 0.8 + j(), bx - 0.7 + j(), by + s + 0.7 + j(), { couleur: BLEU, epaisseur: 0.95, arrondi: true });
+    }
+    function cb(ok, libelle, o) {
+      o = o || {}; var s = 6.4, by = y - s + 0.6;
+      p.rect(x, by, s, s, { trait: NOIR, epaisseur: 0.5 }); if (ok) croix(x, by, s);
+      x += s + 2.4; if (libelle) x += p.texte(x, y, libelle, { taille: o.taille || T, couleur: NOIR });
+      x += o.apres === undefined ? 8 : o.apres;
+    }
+    // Case carrée où l'on écrit le code (1, 2, 9…) à la main.
+    function caseCode(val, o) {
+      o = o || {}; var s = 13;
+      p.rect(x, y - 10, s, s, { trait: NOIR, epaisseur: 0.7 });
+      main(x, y - 0.2, val, s, 9.5, true);
+      x += s + (o.apres === undefined ? 6 : o.apres);
+    }
+    function slots(vals, widths, o) {
+      o = o || {}; lab('/', { apres: 1 });
+      widths.forEach(function (w, i) {
+        p.ligne(x, y + 1.7, x + w, y + 1.7, { couleur: TRAIT, epaisseur: 0.4 }); main(x, y - 0.3, vals[i], w, 9, true);
+        x += w; lab('/', { apres: i === widths.length - 1 ? (o.apres === undefined ? 6 : o.apres) : 1 });
+      });
+    }
+    var dateSl = function (iso, o) { slots(eclaterDate(iso), [14, 14, 28], o); };
+    // Date saisie (en haut) + légende sur 1 ou 2 lignes (en dessous), à une position donnée.
+    function dateCap(xc, yy, iso, lignes) {
+      x = xc; y = yy; dateSl(iso, { apres: 0 });
+      (lignes || []).forEach(function (t, i) { tiny(xc, yy + 9.5 + i * 7.2, t, { taille: 6.2 }); });
+    }
+    // Ovale tracé au stylo autour d'un mot (« Oui / Non » à entourer).
+    function entourer(x0, yBase, w) {
+      var cx = x0 + w / 2, cy = yBase - 2.8, rx = w / 2 + 3.6, ry = 6.2, n = 22, pts = [];
+      for (var i = 0; i <= n; i++) { var a = i / n * 2 * Math.PI + 0.3; pts.push([cx + Math.cos(a) * rx * (1 + (rnd() - 0.5) * 0.06), cy + Math.sin(a) * ry * (1 + (rnd() - 0.5) * 0.1)]); }
+      for (var j = 0; j < pts.length - 1; j++) p.ligne(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], { couleur: BLEU, epaisseur: 0.95, arrondi: true });
+    }
+    // Rectangle à quatre cases (BG / BD en haut, JG / JD en bas) ; les cases cochées sont barrées d'une croix.
+    function quad(x0, y0, sel, o) {
+      o = o || {}; var w = 42, h = 26;
+      p.rect(x0, y0, w, h, { trait: NOIR, epaisseur: 0.7 }); p.ligne(x0 + w / 2, y0, x0 + w / 2, y0 + h, { epaisseur: 0.6 }); p.ligne(x0, y0 + h / 2, x0 + w, y0 + h / 2, { epaisseur: 0.6 });
+      tiny(x0 - 3, y0 - 1.5, 'BG', { align: 'right' }); tiny(x0 + w + 3, y0 - 1.5, 'BD'); tiny(x0 - 3, y0 + h + 6, 'JG', { align: 'right' }); tiny(x0 + w + 3, y0 + h + 6, 'JD');
+      var s = 7.5;
+      [['BG', 0, 0], ['BD', 1, 0], ['JG', 0, 1], ['JD', 1, 1]].forEach(function (q) { if (sel.indexOf(q[0]) !== -1) croix(x0 + q[1] * w / 2 + (w / 2 - s) / 2, y0 + q[2] * h / 2 + (h / 2 - s) / 2, s); });
+    }
+    function regle(yy) { p.ligne(M, yy, R, yy, { epaisseur: 1.8 }); }
+    // Titre de rubrique : filet épais au-dessus, titre en gras ; `memeLigne` laisse x après le titre pour poursuivre sur la même ligne.
+    function rubrique(titre, memeLigne) {
+      regle(y - 10); y += 2; var w = p.texte(M + 1, y, titre, { taille: 8.4, gras: true }); x = M;
+      if (memeLigne) x = M + w + 18; else y += ROW;
+    }
+    function suite(h) { x = M; y += h === undefined ? ROW : h; }
+    var verifier = function () { if (global.__FN_DEBUG && x > R + 1) console.warn('PFA débordement : y=' + y.toFixed(1) + ' x=' + x.toFixed(1)); };
+    var libLong = function (t) { return t; };
+
+    // =========================== PAGE 1 ===========================
+    y = 34; p.texte(p.l / 2, y, 'FORMULAIRE D\u2019INVESTIGATION DES CAS DE PARALYSIE FLASQUE AIGUE', { taille: 10.4, gras: true, align: 'center' });
+    y += 22;
+    // Utilisation officielle seulement / Numéro EPID / Reçu le — réservé : laissé vierge.
+    p.texte(M, y, 'Utilisation officielle :', { taille: 8.4 }); tiny(M, y + 9, 'Seulement', { taille: 7 });
+    p.texte(M + 118, y, 'Numéro:', { taille: 8.4, gras: true }); p.texte(M + 118, y + 9, 'EPID', { taille: 8, gras: true });
+    var xb = M + 158, ws = [36, 44, 54, 44, 58], caps = ['Pays', 'Province', 'District de santé', 'Année Début', 'Numéro du Cas'];
+    ws.forEach(function (w, i) { p.ligne(xb, y + 1.7, xb + w, y + 1.7, { couleur: TRAIT, epaisseur: 0.4 }); tiny(xb + 1, y + 9, caps[i], { taille: 5.8 }); xb += w; if (i < ws.length - 1) { p.texte(xb + 1, y, '-', { taille: 8 }); xb += 5; } });
+    x = xb + 22; p.texte(x, y, 'Reçu:', { taille: 8.4 }); x += 26; y += 0; dateSl('', { apres: 0 }); tiny(x - 70, y + 9, 'Par le Programme National', { taille: 5.8 });
+    y += 24;
+
+    // --- IDENTIFICATION ---
+    rubrique('IDENTIFICATION'); y -= ROW - 11;
+    p.texte(M + 330, y - 11, 'Nom de la formation', { taille: T, gras: true });
+    lab('District de Santé :', { gras: true }); fld(96, v('zoneSanitaire')); lab('Province:', { gras: true }); fld(86, v('depResidence'), { apres: 0 });
+    x = M + 330; lab('sanitaire la plus proche:', { gras: true }); fld(R - x, v('fsProche'), { apres: 0 }); suite(ROW + 4);
+    lab('Adresse :', { gras: true }); fld(135, v('adresse'), { apres: 12 }); lab('Village:', { gras: true }); fld(120, v('village'), { apres: 12 }); lab('Ville:', { gras: true }); fld(R - x, v('ville'), { apres: 0 }); suite(ROW + 3);
+    lab('Coordonnées du cas de PFA (en format décimal) :', { gras: true, apres: 10 }); lab('Longitude :'); fld(100, v('gpsLon'), { apres: 12 }); lab('Latitude :'); fld(R - x, v('gpsLat'), { apres: 0 }); suite(ROW + 3);
+    lab('Nom(s) du malade :', { gras: true }); fld(205, v('nomMalade'), { apres: 14 }); lab('Père/Mère:', { gras: true }); fld(R - x, v('parent'), { apres: 0 }); suite(ROW + 2);
+    lab('Date de naissance :', { gras: true }); dateSl(d.dateNaissance, { apres: 18 });
+    lab('Age :', { gras: true }); var xa = x; fld(30, v('ageAns'), { apres: 1 }); lab('ans', { gras: true, apres: 4 }); fld(30, v('ageMois'), { apres: 1 }); lab('mois', { gras: true, apres: 24 });
+    tiny(xa - 20, y + 9, '(si date de naissance inconnue)', { taille: 6.2, gras: true });
+    lab('Sexe :', { gras: true, apres: 3 }); fld(18, v('sexe'), { apres: 8 }); tiny(x, y - 3, 'M=Masculin', { taille: 7 }); tiny(x, y + 5, 'F=Féminin', { taille: 7 });
+    suite(ROW + 8);
+
+    // --- NOTIFICATION/ENQUETE ---
+    rubrique('NOTIFICATION/ENQUETE');
+    lab('Cas notifié par :'); fld(138, v('notifNom') || texte(d.__creePar), { apres: 10 }); lab('Date de notification :'); dateSl(d.dateNotification, { apres: 10 }); lab('Date de l\u2019enquête :'); dateSl(d.dateEnquete, { apres: 0 }); suite(ROW + 3);
+
+    // --- HOSPITALISATION ---
+    rubrique('HOSPITALISATION', true);
+    x = M + 212; lab('Hospitalisé (e):', { apres: 4 }); caseCode(v('hospitalise'), { apres: 3 }); tiny(x, y - 4, '1=Oui', { taille: 5.4 }); tiny(x, y + 3, '2=Non', { taille: 5.4 }); x += 26;
+    lab('Date d\u2019admission :'); dateSl(d.dateAdmission, { apres: 0 }); suite(ROW + 3);
+    lab('Numéro d\u2019hospitalisation :'); fld(104, v('numHospit'), { apres: 12 }); lab('Nom/Adresse de l\u2019hôpital :'); fld(R - x, v('hopital'), { apres: 0 }); suite(ROW + 2);
+
+    // --- HISTOIRE DE LA MALADIE ---
+    rubrique('HISTOIRE DE LA MALADIE', true); tiny(M + 160, y, '(1=O, 2=N, 9=Inconnu)', { taille: 6.4 }); suite(ROW + 2);
+    var yq = y - 12;
+    lab('Fièvre au début de la paralysie ?'); caseCode(v('fievre'), { apres: 0 });
+    x = M + 232; lab('Paralysie progressive en 0-3 jours ?'); caseCode(v('paralysieProgressive'), { apres: 0 });
+    p.texte(R - 132, y + 8, 'Site de la Paralysie', { taille: T }); quad(R - 62, yq + 4, coches('sitesParalysie'));
+    suite(ROW + 3);
+    lab('Date de début de la paralysie :'); dateSl(d.dateDebutParalysie, { apres: 0 }); suite(ROW + 3);
+    lab('Paralysie flasque et aiguë ?'); caseCode(v('paralysieFlasque'), { apres: 0 }); x = M + 232; lab('Asymétrique ?'); caseCode(v('asymetrique'), { apres: 0 });
+    tiny(M + 98, y + 9, '1=Oui ; 2=Non ; 9=Inconnu', { taille: 5.6 }); tiny(M + 232 + 54, y + 9, '1=Oui ; 2=Non ; 9=Inconnu', { taille: 5.6 });
+    suite(ROW + 8);
+    function ouiNon(etiq, rep, tiret) {
+      lab(etiq, { taille: 7.2, apres: 4 });
+      var xo = x, wo = largeur('Oui', T, true); p.texte(xo, y, 'Oui', { taille: T, gras: true }); x += wo + 2;
+      p.texte(x, y, ' / ', { taille: T, gras: true }); x += largeur(' / ', T, true) + 3;
+      var xn = x, wn = largeur('Non', T, true); p.texte(xn, y, 'Non', { taille: T, gras: true });
+      if (String(rep) === '1') entourer(xo, y, wo); else if (String(rep) === '2') entourer(xn, y, wn);
+    }
+    ouiNon('Membre (s) paralysé(s) sensibles à la douleur :', d.sensibleDouleur, false); suite(ROW + 1);
+    ouiNon('Notion d\u2019injection intramusculaire avant le début paralysie :', d.injection, true); suite(ROW + 1);
+    lab('Si oui veuillez indiquer le site d\u2019injection dans le tableau ci-dessous', { gras: true }); suite(ROW - 3);
+    // Tableau des sites d'injection : Droit / Gauche × Bras, Avant-bras, Fesse, Cuisse, Jambe
+    var cols = ['', 'Bras', 'Avant- bras', 'Fesse', 'Cuisse', 'Jambe'], cwi = [62, 66, 66, 66, 66, 66], tx = M + 128, ty = y - 8, rh = 12.4, inj = coches('injectionSites');
+    [0, 1, 2].forEach(function (r) {
+      var cx = tx;
+      cwi.forEach(function (w, c) {
+        p.rect(cx, ty + r * rh, w, rh, { trait: NOIR, epaisseur: 0.6 });
+        if (r === 0 && cols[c]) p.texte(cx + 3, ty + 9, cols[c], { taille: 7.4, gras: true });
+        if (r > 0 && c === 0) p.texte(cx + 3, ty + r * rh + 9, r === 1 ? 'Droit' : 'Gauche', { taille: 7.4, gras: true });
+        if (r > 0 && c > 0 && inj.indexOf((r === 1 ? 'Droit' : 'Gauche') + ' : ' + ['Bras', 'Avant-bras', 'Fesse', 'Cuisse', 'Jambe'][c - 1]) !== -1) croix(cx + w / 2 - 3.2, ty + r * rh + 2.8, 6.4);
+        cx += w;
+      });
+    });
+    y = ty + 3 * rh + 16; x = M;
+    p.texte(M + 1, y, 'Diagnostic probable', { taille: 6.6, gras: true });
+    var xd = M + 1 + largeur('Diagnostic probable', 6.6, true) + 5, tir = '', tw = 0; while (xd + tw < R) { tir += '-'; tw = largeur(tir, 6.2); }
+    p.texte(xd, y, tir.slice(0, -1), { taille: 6.2 }); main(xd + 3, y - 1.6, v('diagnostic'), R - xd - 8, 8.6);
+    y += ROW + 3; x = M;
+    lab('Lister tous les endroits où le malade s\u2019est rendu à la recherche du traitement', { gras: true }); suite(ROW + 1);
+    [[1, 2], [3, 4]].forEach(function (paire) {
+      paire.forEach(function (i, k) {
+        x = M + 4 + k * (W / 2 + 4); lab('(' + i + ')', { gras: true, apres: 3 }); lab('Endroit :', { apres: 2 }); fld(76, v('lieu' + i), { apres: 4 }); lab('Durée: mois', { apres: 1 }); fld(24, v('mois' + i), { apres: 2 }); lab('jours', { apres: 1 }); fld(24, v('jours' + i), { apres: 0 });
+      });
+      verifier(); suite(ROW + 2);
+    });
+
+    // --- ETAIT-CE REELLEMENT UN CAS DE PFA ? ---
+    y += 4; lab('APRES ENQUETE, ETAIT-CE REELLEMENT UN CAS DE PFA ?', { gras: true, taille: 8.4 }); suite(ROW + 3);
+    x = M + 164; caseCode(v('reellementPfa'), { apres: 14 }); p.texte(x, y - 3, '1=Oui', { taille: T }); p.texte(x, y + 8, '2=Non', { taille: T });
+    p.texte(M + 330, y - 3, 'Si Non, ne pas remplir le reste du formulaire', { taille: 7.6 }); p.texte(M + 330, y + 8, 'et marquer 6 pour la classification finale', { taille: 7.6 });
+    suite(ROW + 8);
+
+    // --- ANTECEDENTS VACCINAUX ---
+    rubrique('ANTECEDENTS VACCINAUX'); y -= ROW - 8;
+    var yv = y;
+    p.texte(M + 1, yv + 9, 'Nombre total de', { taille: 7.4 }); p.texte(M + 1, yv + 19, 'doses du vaccin polio', { taille: 7.4 }); tiny(M + 1, yv + 28, '99=inconnu :', { taille: 5.6 });
+    tiny(M + 118, yv + 6, 'exclure dose', { taille: 5.4 }); tiny(M + 118, yv + 12, 'à la naissance', { taille: 5.4 });
+    x = M + 98; y = yv + 22; caseCode(v('nbDosesVpo'), { apres: 0 });
+    p.texte(M + 150, yv + 22, 'Dates doses de', { taille: 7.4 }); p.texte(M + 154, yv + 31, 'VPO', { taille: 7.4 });
+    var C = [M + 200, M + 312, M + 414];
+    y = yv + 8; x = C[0]; lab('Naissance'); dateSl(d.dVpoNaiss, { apres: 0 }); x = C[1]; lab('2ème'); dateSl(d.dVpo2, { apres: 0 }); x = C[2]; lab('4ème'); dateSl(d.dVpo4, { apres: 0 });
+    y = yv + 28; x = C[0] + 28; lab('1er'); dateSl(d.dVpo1, { apres: 0 }); x = C[1]; lab('3ème'); dateSl(d.dVpo3, { apres: 0 });
+    tiny(C[2] + 6, y - 8, 'Si > 4  date de dernière', { taille: 5.8 }); x = C[2]; lab('dose', { apres: 3 }); dateSl(d.dVpoDerniere, { apres: 0 });
+    y = yv + 28 + ROW + 6; x = M;
+    lab('Totales doses VPO reçues lors des AVS (campagnes) :'); caseCode(v('vpoAvs'), { apres: 3 }); tiny(x, y, '99=Inconnu', { taille: 6.4 }); x += 40;
+    lab('Totales doses VPO reçues en Routine:'); caseCode(v('vpoRoutine'), { apres: 3 }); tiny(x, y, '99=Inconnu', { taille: 6.4 }); verifier(); suite(ROW + 3);
+    lab('Date dernière dose VPO reçue lors des AVS (campagnes) :'); dateSl(d.dateVpoAvs, { apres: 0 }); suite(ROW + 3);
+    lab('Doses totales VPI reçues lors des AVS (campagnes)'); caseCode(v('vpiAvs'), { apres: 3 }); tiny(x, y, '99=Inconnu.', { taille: 6.4 }); x += 42;
+    lab('Totales doses VPI reçues en Routine'); caseCode(v('vpiRoutine'), { apres: 3 }); tiny(x, y, '99=Inconnu', { taille: 6.4 }); verifier(); suite(ROW + 3);
+    lab('Date dernière dose VPI reçue lors des AVS:'); dateSl(d.dateVpiAvs, { apres: 8 }); lab('Source d\u2019information sur la vaccination en Routine :', { taille: 7.4 });
+    cb(String(d.sourceVacc) === '1', 'Carte', { apres: 6 }); cb(String(d.sourceVacc) === '2', 'Histoire', { apres: 0 }); verifier(); suite(ROW + 3);
+
+    // --- PRELEVEMENT D'ECHANTILLONS DE SELLES ---
+    rubrique('PRELEVEMENT', false); y -= ROW - 10; p.texte(M + 1, y, 'D\u2019ECHANTILLONS', { taille: 8.4, gras: true }); p.texte(M + 1, y + 10, 'DE SELLES', { taille: 7.2, gras: true });
+    var yp = y - 10;
+    dateCap(M + 128, yp, d.dSelle1, ['Date 1er échantillon']); dateCap(M + 262, yp, d.dSelle2, ['Date 2ème échantillon']); dateCap(M + 392, yp, d.dExpCentral, ['Date d\u2019expédition des selles', 'vers le niveau Central']);
+    dateCap(M + 128, yp + 38, d.dRecCentral, ['Date de réception des selles', 'au niveau central']); dateCap(M + 262, yp + 38, d.dExpLabo, ['Date d\u2019expédition des selles vers', 'le labo inter pays/national']);
+    y = yp + 38 + 30; regle(y);
+
+    // =========================== PAGE 2 ===========================
+    // Page 2 : canevas imprimé ; tout reste vierge (laboratoire, suivi, classification) sauf l'enquêteur.
+    d = { enqNom: d.enqNom, enqTitre: d.enqTitre, enqStructure: d.enqStructure, enqAdresse: d.enqAdresse, enqTel: d.enqTel };
+    p = doc.page(); y = 40; x = M;
+    p.texte(M + 1, y, 'RESULTATS DE L\u2019ANALYSE DES ECHANTILLONS DE SELLES', { taille: 8.4, gras: true }); y += 20;
+    var y1 = y;
+    dateCap(M, y1, d.dRecLabo, ['Date réception des selles', 'au Labo inter pays/national']);
+    x = M + 134; y = y1; caseCode(v('etatSelles'), { apres: 4 }); tiny(x, y1 - 5, '1=Adéquat', { taille: 6.6 }); tiny(x, y1 + 3, '2 = inadéquat', { taille: 6.6 });
+    tiny(M + 110, y1 + 9.5, 'Etat des selles', { taille: 6.2 }); tiny(M + 110, y1 + 16.7, 'à la réception au labo', { taille: 6.2 });
+    dateCap(M + 218, y1, d.dResCulture, ['Date résultat', 'culture cellulaire disponible']); dateCap(M + 340, y1, d.dExpResPev, ['Date d\u2019expédition des', 'résultats au PEV national']); dateCap(M + 442, y1, d.dRecResPev, ['Date réception des résultats', 'au PEV national']);
+    y = y1 + 50;
+    p.texte(M + 190, y, 'Résultats finale', { taille: 7.4 }); p.texte(M + 186, y + 8.6, 'Culture Cellulaire', { taille: 7.4 });
+    x = M + 258; y = y + 24; caseCode(v('resultatFinal'), { apres: 0 }); y -= 22;
+    ['1 = Suspect poliovirus', '2 = Négatif', '3 = ENTNP', '4 = Suspect Polio + ENTNP'].forEach(function (t, i) { tiny(M + 290, y + i * 9, t, { taille: 7 }); });
+    y += 52; var y3 = y;
+    dateCap(M, y3, d.dExpLaboReg, ['Date d\u2019expédition du Labo inter', 'pays/national au labo régional']); dateCap(M + 118, y3, d.dExpDiffIT, ['Date d\u2019expédition des résultats', 'de la Diff I.T au PEV']); dateCap(M + 236, y3, d.dRecDiffIT, ['Date réception des résultats', 'de la diff. I-T au PEV']);
+    var xw = M + 342;
+    [['W1', 'w1'], ['W2', 'w2'], ['W3', 'w3']].forEach(function (z, i) { tiny(xw + i * 16, y3 - 4, z[0], { taille: 6.8 }); x = xw + i * 16; y = y3 + 8; p.rect(x, y - 6, 11, 11, { trait: NOIR, epaisseur: 0.6 }); main(x, y + 2.4, v(z[1]), 11, 8.5, true); });
+    tiny(xw, y3 + 24, '1=O ; 2=N', { taille: 6.2 });
+    tiny(M + 404, y3 - 11, 'Sabin', { taille: 6.2 }); tiny(M + 398, y3 - 4, 'Discordant', { taille: 6.8 }); p.rect(M + 407, y3 + 2, 11, 11, { trait: NOIR, epaisseur: 0.6 }); y = y3 + 10.4; main(M + 407, y, v('sabinDiscordant'), 11, 8.5, true); tiny(M + 396, y3 + 24, 'Type 1,2,3', { taille: 6.2 });
+    var xs = M + 436;
+    [['SL1', 'sl1'], ['SL2', 'sl2'], ['SL3', 'sl3']].forEach(function (z, i) { tiny(xs + i * 15, y3 - 4, z[0], { taille: 6.4 }); p.rect(xs + i * 15, y3 + 2, 11, 11, { trait: NOIR, epaisseur: 0.6 }); y = y3 + 10.4; main(xs + i * 15, y, v(z[1]), 11, 8.5, true); });
+    tiny(xs, y3 + 24, '1=O ; 2=N', { taille: 6.2 });
+    var xn = M + 486; tiny(xn - 2, y3 - 4, '(R) Ent. NP', { taille: 6.4 }); p.rect(xn + 4, y3 + 2, 11, 11, { trait: NOIR, epaisseur: 0.6 }); y = y3 + 10.4; main(xn + 4, y, v('entNP'), 11, 8.5, true);
+    tiny(xn + 33, y3 - 4, 'NEV', { taille: 6.4 }); p.rect(xn + 34, y3 + 2, 11, 11, { trait: NOIR, epaisseur: 0.6 }); main(xn + 34, y, v('nev'), 11, 8.5, true); tiny(xn - 6, y3 + 24, '1=Positif  2=Négatif', { taille: 6.2 });
+    y = y3 + 52;
+
+    // --- EXAMEN DE SUIVI ---
+    regle(y - 10); var ye = y + 8;
+    p.texte(M + 1, ye + 4, 'EXAMEN', { taille: 8.4, gras: true }); p.texte(M + 1, ye + 18, 'DE SUIVI', { taille: 8.4, gras: true });
+    dateCap(M + 78, ye + 2, d.dSuivi, []); tiny(M + 78, ye + 16, 'Date de l\u2019examen de suivi', { taille: 5.4 });
+    p.texte(M + 186, ye + 4, 'Paralysie', { taille: 7.8 }); p.texte(M + 186, ye + 17, 'résiduelle ?', { taille: 7.8 }); quad(M + 252, ye - 4, coches('paralysieResiduelle'));
+    p.texte(M + 322, ye + 4, 'Résultats examen', { taille: 7.8 }); p.texte(M + 322, ye + 17, 'de suivi', { taille: 7.8 });
+    x = M + 408; y = ye + 14; caseCode(v('resultatSuivi'), { apres: 0 });
+    ['1= Paralysie résiduelle flasque', '2=Pas de paralysie résiduelle', '3= Perdu de vue', '4= Décès avant le suivi', '5= Paralysie résiduelle spastique'].forEach(function (t, i) { p.texte(M + 330, ye + 32 + i * 11, t, { taille: 7.4 }); });
+    y = ye + 32 + 5 * 11 + 8; regle(y);
+
+    // --- CLASSIFICATION FINALE DU CAS ---
+    y += 22; p.texte(M + 1, y, 'CLASSIFICATION FINALE DU CAS', { taille: 8.4, gras: true }); y += 24;
+    x = M + 1; lab('Suspicion Etat immunodéprimé :', { taille: 7.4, apres: 4 }); caseCode(v('immunodeprime'), { apres: 8 }); tiny(x, y, '1=O ; 2=N   9 = Inconnu', { taille: 7 }); y += 26;
+    x = M + 66; caseCode(v('classifFinale'), { apres: 0 });
+    var yl = y - 8; p.texte(M + 98, yl, '1= Polio confirmé', { taille: 7.2 }); p.texte(M + 190, yl, '2 = Compatible', { taille: 7.2 }); p.texte(M + 262, yl, '3 = Exclu', { taille: 7.2 }); p.texte(M + 330, yl, '6 = N\u2019est pas 1 cas de PFA', { taille: 7.2 });
+    p.texte(M + 98, yl + 10, '7 = PVDVc', { taille: 7.2 }); p.texte(M + 190, yl + 10, '8 = PVDVa', { taille: 7.2 }); p.texte(M + 262, yl + 10, '9 = PVDVi', { taille: 7.2 });
+    x = M + 330; y = yl + 12; p.rect(x, y - 8, 11, 11, { trait: NOIR, epaisseur: 0.6 }); main(x, y + 0.6, v('serotype'), 11, 8.5, true); p.texte(x + 18, y, 'Serotype (1,2,3)', { taille: 7.2 });
+    y += 26; regle(y);
+
+    // --- ENQUETEUR ---
+    y += 20; p.texte(M + 1, y, 'ENQUETEUR', { taille: 8.4, gras: true }); y += 14;
+    x = M + 1; lab('Nom:', { gras: true }); fld(238, v('enqNom'), { apres: 16 }); lab('Titre:', { gras: true }); fld(R - x, v('enqTitre'), { apres: 0 }); suite(ROW + 8);
+    x = M + 1; lab('Structure de provenance :', { gras: true }); fld(92, v('enqStructure'), { apres: 8 }); lab('Adresse:', { gras: true }); fld(168, v('enqAdresse'), { apres: 8 }); lab('Tel:', { gras: true }); fld(R - x, v('enqTel'), { apres: 0 });
+    verifier();
+    if (global.__FN_DEBUG) console.log('09_BJ page 2 : bas y=' + y.toFixed(1) + ' / ' + p.h);
+    return p;
+  }
+
+  function dessiner(doc, d) {
+    if (d && d.typeFiche === 'pfa') return dessinerPfa(doc, d);
+    return (d && d.typeFiche && d.typeFiche !== 'maladie' && global.FicheSchemas && global.FicheSchemas.get(d.typeFiche)) ? dessinerSchema(doc, d) : dessinerFiche(doc, d);
+  }
 
   // Décode la signature (PNG enregistré dans « Mon compte ») de chaque fiche en image RGB sur fond blanc, pour le PDF.
   var __sigCache = {};

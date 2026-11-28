@@ -4,7 +4,7 @@
  *   - le PDF d'une page calqué sur la fiche officielle (fiche-notification-pdf.js),
  *   - le contrôle des rubriques obligatoires, côté application ET côté serveur (Code.gs embarque ce fichier).
  *
- * Types : maladie (1_BJ générique) · deces_maternel (3_BJ) · deces_neonatal (4_BJ) · autres_deces (02_BJ).
+ * Types : maladie (1_BJ générique) · deces_maternel (3_BJ) · deces_neonatal (4_BJ) · autres_deces (02_BJ) · pfa (09_BJ, investigation d'un cas de paralysie flasque aiguë).
  *
  * Règle : TOUTES les rubriques sont obligatoires, sauf
  *   - les rubriques conditionnelles (`si`) qui ne s'appliquent pas (ex. « Autre à préciser » si « Autre » n'est pas choisi),
@@ -222,6 +222,75 @@ var FicheSchemas = (function () {
     ] }] };
   SCHEMAS.maladie = GEN;
 
+
+  // ---------------- 09_BJ — investigation d'un cas de paralysie flasque aiguë (PFA) ----------------
+  // Rubriques obligatoires : identification, notification, hospitalisation, histoire de la maladie, « réellement un cas de PFA ? »,
+  // nombres de doses vaccinales, enquêteur. Facultatives : dates de vaccination et de prélèvement des selles. Page 2 : seul
+  // l'enquêteur est saisi ; résultats de laboratoire, examen de suivi et classification finale figurent sur le PDF mais restent VIDES
+  // (aucune saisie dans l'application). Si « réellement un cas de PFA ? » = Non, les parties vaccination et selles ne s'appliquent pas.
+  var OUI_NON_9 = [[1, 'Oui'], [2, 'Non'], [9, 'Inconnu']];
+  var SI_PFA = { k: 'reellementPfa', eq: 1 }, SI_HOSP = { k: 'hospitalise', eq: 1 };
+  var QUADRANTS = ['BG', 'BD', 'JG', 'JD'];
+  var INJ_SITES = ['Droit : Bras', 'Droit : Avant-bras', 'Droit : Fesse', 'Droit : Cuisse', 'Droit : Jambe', 'Gauche : Bras', 'Gauche : Avant-bras', 'Gauche : Fesse', 'Gauche : Cuisse', 'Gauche : Jambe'];
+  var siDose = function (n) { return [{ k: 'nbDosesVpo', gte: n }, { k: 'nbDosesVpo', lte: 98 }]; };
+  var lieuxRech = [1, 2, 3, 4].map(function (i) { return [txt('lieu' + i, 'Endroit ' + i + ' visité à la recherche du traitement', i > 1 ? { opt: true } : {}), num('mois' + i, 'Durée : mois', { opt: true }), num('jours' + i, 'Durée : jours', { opt: true })]; });
+  var PFA = { id: 'pfa', code: '09_BJ', court: 'PFA (paralysie flasque aiguë)', titre: 'FORMULAIRE D\u2019INVESTIGATION DES CAS DE PARALYSIE FLASQUE AIGUE', signature: '',
+    unDe: [{ ks: ['dateNaissance', 'ageAns', 'ageMois'], l: 'Date de naissance ou âge' }],
+    // Résumé pour la liste des cas et la synthèse (même rôle que `resume` des autres fiches, mais calculé).
+    resumeur: function (d) {
+      return { nom: d.nomMalade || '', maladie: 'PFA (paralysie flasque aiguë)', sexe: d.sexe || '',
+        age: [d.ageAns ? d.ageAns + ' an(s)' : '', d.ageMois ? d.ageMois + ' mois' : ''].filter(Boolean).join(' '), village: d.village || d.ville || '',
+        evolution: '', classification: '' };
+    },
+    sections: [
+      { titre: 'IDENTIFICATION', rows: [
+        [txt('zoneSanitaire', 'District de santé', { w: 110 }), txt('depResidence', 'Province', { w: 100, auto: true }), txt('fsProche', 'Nom de la formation sanitaire la plus proche')],
+        [arr({ w: 175 }), txt('adresse', 'Adresse'), txt('village', 'Village'), txt('ville', 'Ville')],
+        [txt('gpsLon', 'Coordonnées du cas de PFA (format décimal) : longitude'), txt('gpsLat', 'Latitude')],
+        [txt('nomMalade', 'Nom(s) du malade'), txt('parent', 'Père/Mère')],
+        [dat('dateNaissance', 'Date de naissance', { unDe: true }), num('ageAns', 'Âge en ans (si date de naissance inconnue)', { unDe: true }), num('ageMois', 'Âge : mois', { unDe: true }), cod('sexe', 'Sexe', SEXE_MF)]
+      ] },
+      { titre: 'NOTIFICATION/ENQUETE', rows: [
+        [txt('notifNom', 'Cas notifié par'), dat('dateNotification', 'Date de notification'), dat('dateEnquete', 'Date de l\u2019enquête')]
+      ] },
+      { titre: 'HOSPITALISATION', rows: [
+        [cod('hospitalise', 'Hospitalisé(e)', OUI_NON), dat('dateAdmission', 'Date d\u2019admission', { si: SI_HOSP })],
+        [txt('numHospit', 'Numéro d\u2019hospitalisation', { si: SI_HOSP }), txt('hopital', 'Nom/Adresse de l\u2019hôpital', { si: SI_HOSP })]
+      ] },
+      { titre: 'HISTOIRE DE LA MALADIE', rows: [
+        [dat('dateDebutParalysie', 'Date de début de la paralysie')],
+        [cod('fievre', 'Fièvre au début de la paralysie', OUI_NON_9), cod('paralysieProgressive', 'Paralysie progressive (0-3 jours)', OUI_NON_9)],
+        [cod('paralysieFlasque', 'Paralysie flasque et aiguë', OUI_NON_9), cod('asymetrique', 'Paralysie asymétrique', OUI_NON_9)],
+        [mul('sitesParalysie', 'Site de la paralysie (BG = bras gauche, BD = bras droit, JG = jambe gauche, JD = jambe droite)', QUADRANTS)],
+        [cod('sensibleDouleur', 'Membre(s) paralysé(s) sensibles à la douleur', OUI_NON), cod('injection', 'Notion d\u2019injection intramusculaire avant le début de la paralysie', OUI_NON)],
+        [mul('injectionSites', 'Site d\u2019injection (tableau de la fiche)', INJ_SITES, { si: { k: 'injection', eq: 1 } })],
+        [txt('diagnostic', 'Diagnostic probable')]
+      ].concat(lieuxRech) },
+      { titre: 'APRES ENQUETE, ETAIT-CE REELLEMENT UN CAS DE PFA ?', rows: [
+        [cod('reellementPfa', 'Réellement un cas de PFA ?', OUI_NON)],
+        [{ t: 'note', l: 'Si Non, ne pas remplir le reste du formulaire.' }]
+      ] },
+      { titre: 'ANTECEDENTS VACCINAUX', si: SI_PFA, rows: [
+        [num('nbDosesVpo', 'Nombre total de doses du vaccin polio (exclure la dose à la naissance ; 99 = inconnu)')],
+        [dat('dVpoNaiss', 'Dose VPO : naissance', { opt: true }), dat('dVpo1', 'Dose VPO : 1ère', { opt: true, si: siDose(1) }), dat('dVpo2', 'Dose VPO : 2ème', { opt: true, si: siDose(2) }),
+          dat('dVpo3', 'Dose VPO : 3ème', { opt: true, si: siDose(3) }), dat('dVpo4', 'Dose VPO : 4ème', { opt: true, si: siDose(4) }),
+          dat('dVpoDerniere', 'Date de la dernière dose (si plus de 4)', { opt: true, si: [{ k: 'nbDosesVpo', gt: 4 }, { k: 'nbDosesVpo', lte: 98 }] })],
+        [num('vpoAvs', 'Totales doses VPO reçues lors des AVS (campagnes) ; 99 = inconnu'), num('vpoRoutine', 'Totales doses VPO reçues en routine ; 99 = inconnu')],
+        [dat('dateVpoAvs', 'Date dernière dose VPO reçue lors des AVS (campagnes)', { opt: true, si: { k: 'vpoAvs', gt: 0 } })],
+        [num('vpiAvs', 'Doses totales VPI reçues lors des AVS (campagnes) ; 99 = inconnu'), num('vpiRoutine', 'Totales doses VPI reçues en routine ; 99 = inconnu')],
+        [dat('dateVpiAvs', 'Date dernière dose VPI reçue lors des AVS', { opt: true, si: { k: 'vpiAvs', gt: 0 } }), cod('sourceVacc', 'Source d\u2019information sur la vaccination en routine', [[1, 'Carte'], [2, 'Histoire']])]
+      ] },
+      { titre: 'PRELEVEMENT D\u2019ECHANTILLONS DE SELLES', si: SI_PFA, rows: [
+        [dat('dSelle1', 'Date 1er échantillon', { opt: true }), dat('dSelle2', 'Date 2ème échantillon', { opt: true }), dat('dExpCentral', 'Date d\u2019expédition des selles vers le niveau central', { opt: true })],
+        [dat('dRecCentral', 'Date de réception des selles au niveau central', { opt: true }), dat('dExpLabo', 'Date d\u2019expédition des selles vers le labo inter pays/national', { opt: true })]
+      ] },
+      { titre: 'ENQUETEUR', rows: [
+        [txt('enqNom', 'Nom'), txt('enqTitre', 'Titre')],
+        [txt('enqStructure', 'Structure de provenance'), txt('enqAdresse', 'Adresse'), txt('enqTel', 'Tél')]
+      ] }
+    ] };
+  SCHEMAS.pfa = PFA;
+
   // ---------------- moteur de contrôle ----------------
   function nonVide(v) { return Array.isArray(v) ? v.length > 0 : (v !== undefined && v !== null && String(v).trim() !== ''); }
   function cond(si, d) {
@@ -233,6 +302,7 @@ var FicheSchemas = (function () {
     if (si['in']) return si['in'].map(String).indexOf(String(v)) !== -1;
     if ('gte' in si) return nonVide(v) && Number(v) >= si.gte;
     if ('gt' in si) return nonVide(v) && Number(v) > si.gt;
+    if ('lte' in si) return nonVide(v) && Number(v) <= si.lte;
     if ('inclut' in si) return Array.isArray(v) && v.indexOf(si.inclut) !== -1;
     if (si.nonVide) return nonVide(v);
     return true;
@@ -288,7 +358,7 @@ var FicheSchemas = (function () {
     return l.filter(function (x, i) { return l.indexOf(x) === i; });
   }
 
-  return { SCHEMAS: SCHEMAS, get: function (t) { return SCHEMAS[t] || null; }, types: ['maladie', 'deces_maternel', 'deces_neonatal', 'autres_deces'],
+  return { SCHEMAS: SCHEMAS, get: function (t) { return SCHEMAS[t] || null; }, types: ['maladie', 'deces_maternel', 'deces_neonatal', 'autres_deces', 'pfa'],
     champs: champs, cond: cond, manquants: manquants, manquantsDetail: manquantsDetail, nonVide: nonVide,
     typeDeDeces: function (typeDeces) { var t = Number(typeDeces); return t === 1 ? 'deces_maternel' : t === 2 ? 'deces_neonatal' : 'autres_deces'; },
     LISTES: { LIEUX: LIEUX, PROFESSIONS: PROFESSIONS, MATRIMONIAL: MATRIMONIAL, NIVEAUX: NIVEAUX, NATIONALITES: NATIONALITES } };

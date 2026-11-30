@@ -4648,6 +4648,22 @@ function ficheNotifGerable_(actor, f) {
 
 function saveFicheNotif_(actor, p) { return enregistrerFicheNotif_(actor, p, null); }
 
+// ---- Notificateur des fiches DÉCÈS (3_BJ, 4_BJ, 02_BJ) : nom, qualification, centre de santé (FS) et signature DOIVENT être renseignés ----
+const FICHES_DECES_ = ['deces_maternel', 'deces_neonatal', 'autres_deces'];
+function ficheNotifVideOuNA_(v) { const s = String(v === undefined || v === null ? '' : v).trim(); return !s || /^(na|n\/a|nd|-+)$/i.test(s); }
+function ficheNotifLibelleRole_(role) { return role === ROLES.ASCQ ? 'ASCQ' : role === ROLES.RCSE ? 'RCSE' : String(role || ''); }
+// Le notificateur est CELUI QUI A NOTIFIÉ (l'auteur de la fiche), jamais le compte qui la corrige.
+function ficheNotifNotificateur_(actor, p, lien) {
+  let ex = null;
+  if (p && p.id) ex = readSheet_(SHEETS.FICHES_NOTIF).find(x => x.ID === p.id) || null;
+  else if (lien) ex = readSheet_(SHEETS.FICHES_NOTIF).find(x => x.RefType === lien.refType && x.RefId === lien.refId) || null;
+  if (ex && ex.CreeParId && String(ex.CreeParId) !== String(actor.ID)) {
+    const u = readSheet_(SHEETS.USERS).find(x => String(x.ID) === String(ex.CreeParId));
+    if (u) return u;
+  }
+  return actor;
+}
+
 // Enregistre (ou met à jour) une fiche de notification de n'importe quel type : maladie (1_BJ), décès maternel (3_BJ), décès néonatal (4_BJ),
 // autres décès (02_BJ). TOUTES les rubriques sont obligatoires (sauf conditionnelles / facultatives) : contrôle identique à celui de
 // l'application (FicheSchemas). `lien` = { refType, refId } quand la fiche accompagne la validation d'une alerte ou la confirmation d'un décès.
@@ -4674,8 +4690,23 @@ function enregistrerFicheNotif_(actor, p, lien) {
 
   // Rubriques conditionnelles qui ne s'appliquent pas : écartées ; puis contrôle des rubriques obligatoires.
   FicheSchemas.champs(S).forEach(c => { if (c.siTous && c.siTous.length && !FicheSchemas.cond(c.siTous, d)) delete d[c.k]; });
+  // Fiches décès : nom, qualification et téléphone du notificateur sont repris de son compte quand ils sont vides (ou « NA »).
+  const estDeces = FICHES_DECES_.indexOf(type) !== -1;
+  const notificateur = estDeces ? ficheNotifNotificateur_(actor, p, lien) : actor;
+  if (estDeces) {
+    if (ficheNotifVideOuNA_(d.notifNom)) d.notifNom = ficheNotifTexte_((String(notificateur.Prenom || '') + ' ' + String(notificateur.Nom || '')).trim(), 120);
+    if (ficheNotifVideOuNA_(d.notifQualif)) d.notifQualif = ficheNotifLibelleRole_(notificateur.Role);
+    if (!String(d.notifTel || '').trim() && notificateur.Telephone) d.notifTel = ficheNotifTexte_(notificateur.Telephone, 40);
+  }
   const manq = FicheSchemas.manquants(type, d);
   if (manq.length) return { ok: false, error: 'Rubriques obligatoires manquantes (' + manq.length + ') : ' + manq.slice(0, 6).join(', ') + (manq.length > 6 ? '…' : '') + '. Écrivez NA si sans objet.' };
+
+  if (estDeces) {
+    if (ficheNotifVideOuNA_(d.fs)) return { ok: false, error: 'Le centre de santé (FS) du notificateur est obligatoire sur la fiche de décès : renseignez-le (n\'écrivez pas NA).' };
+    if (ficheNotifVideOuNA_(d.notifNom) || ficheNotifVideOuNA_(d.notifQualif)) return { ok: false, error: 'Le nom, prénom et la qualification du notificateur sont obligatoires sur la fiche de décès.' };
+    // La signature est celle enregistrée dans « Mon compte » : sans elle, la fiche imprimée aurait un emplacement vide.
+    if (String(notificateur.ID) === String(actor.ID) && !sigDe_(notificateur)) return { ok: false, error: 'Votre signature n\'est pas enregistrée : dessinez-la dans « Mon compte » (rubrique Signature), puis validez à nouveau la fiche. Elle est imprimée sur la fiche de décès.' };
+  }
 
   let nom, maladie, sexe, age, village, evolution, classification;
   if (type === 'maladie') {

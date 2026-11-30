@@ -62,7 +62,7 @@
       x += w + (o.apres === undefined ? 6 : o.apres);
     }
     // Notificateur = le compte qui notifie (enregistré dans l'application) ; à défaut, l'auteur de la fiche.
-    var notif = { nom: texte(d.notifNom || d.__creePar), qualif: texte(d.notifQualif), tel: texte(d.notifTel) };
+    var notif = { nom: texte(d.notifNom || d.__creePar), qualif: texte(d.notifQualif || (d.__creeParRole === 'ASCQ' || d.__creeParRole === 'RCSE' ? d.__creeParRole : '')), tel: texte(d.notifTel), fs: texte(d.fs) };
     // Signature : l'IMAGE de la signature enregistrée dans « Mon compte » du notificateur (placée au-dessus du trait).
     // Sans signature enregistrée, l'emplacement reste vide pour une signature à la main.
     function signer(x0, w) {
@@ -263,7 +263,7 @@
       });
     }
     // Notificateur = le compte qui notifie ; signature stylisée à partir de son nom (voir la fiche générique).
-    var notif = { nom: texte(d.notifNom || d.__creePar), qualif: texte(d.notifQualif), tel: texte(d.notifTel) };
+    var notif = { nom: texte(d.notifNom || d.__creePar), qualif: texte(d.notifQualif || (d.__creeParRole === 'ASCQ' || d.__creeParRole === 'RCSE' ? d.__creeParRole : '')), tel: texte(d.notifTel), fs: texte(d.fs) };
     function signer(x0, w) {
       var im = d.__sigImg; if (!im || !im.rgb) return;
       var hMax = 25, wMax = Math.max(20, w - 6), k = Math.min(hMax / im.h, wMax / im.l), lw = im.l * k, lh = im.h * k;
@@ -439,7 +439,7 @@
       if (sec.style === 'enquete') { y += 1; }
     });
     // ===== pied de fiche : notificateur (nom, qualification, téléphone) et signature, remplis depuis le compte =====
-    y += 10; x = M; lab(S.signature, { apres: 5 }); fld(R - x, notif.nom + (notif.qualif ? ' \u2014 ' + notif.qualif : ''), { apres: 0 }); suite(ROW + 10);
+    y += 10; x = M; lab(S.signature, { apres: 5 }); fld(R - x, notif.nom + (notif.qualif ? ' \u2014 ' + notif.qualif : '') + (notif.fs ? ' \u2014 ' + notif.fs : ''), { apres: 0 }); suite(ROW + 10);
     lab('Téléphone :'); fld(130, notif.tel, { apres: 14 }); lab('Signature :'); var xsg = x; fld(R - x, '', { apres: 0 }); signer(xsg, R - xsg);
     if (global.__FN_DEBUG) console.log(S.code + ' : bas de fiche y=' + y.toFixed(1) + ' / ' + p.h);
     return p;

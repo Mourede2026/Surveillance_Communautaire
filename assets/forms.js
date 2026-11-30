@@ -146,7 +146,8 @@ async function buildAlerteForm(form, user) {
       <legend>Notificateur</legend>
       <div class="grid grid-2">
         <div class="field"><label>Nom prénom</label><input name="notifNomManuel" value="${user.Prenom} ${user.Nom}" disabled></div>
-        <div class="field"><label>Centre de santé rattaché</label><input name="centreSante"></div>
+        <div class="field"><label>Qualification</label><input name="notifQualifManuel" value="Relais Communautaire" disabled></div>
+        <div class="field"><label>Centre de santé rattaché *</label><input name="centreSante" required></div>
       </div>
     </fieldset>
     <button type="submit" class="btn-block" ${semaineInfo ? '' : 'disabled'}>Envoyer la notification d'alerte</button>
@@ -215,6 +216,14 @@ async function buildDecesForm(form, user) {
         </div>
       </div>
     </fieldset>
+    <fieldset>
+      <legend>Notificateur</legend>
+      <div class="grid grid-2">
+        <div class="field"><label>Nom prénom</label><input name="notifNomManuel" value="${user.Prenom} ${user.Nom}" disabled></div>
+        <div class="field"><label>Qualification</label><input name="notifQualifManuel" value="Relais Communautaire" disabled></div>
+        <div class="field"><label>Centre de santé rattaché *</label><input name="centreSante" required></div>
+      </div>
+    </fieldset>
     <button type="submit" class="btn-block" ${semaineInfo ? '' : 'disabled'}>Envoyer la notification de décès</button>
   `;
   form.addEventListener('submit', async (e) => {
@@ -227,7 +236,7 @@ async function buildDecesForm(form, user) {
       nom: fd.get('nom'), nomParent: fd.get('nomParent'), telephoneParent: fd.get('telephoneParent'),
       sexe: fd.get('sexe'), dateNaissance: fd.get('dateNaissance'), ageAnnees: fd.get('ageAnnees'), ageMois: fd.get('ageMois'),
       typeDeces: fd.get('typeDeces'), dateDeces: fd.get('dateDeces'), dateNotification: fd.get('dateNotification'),
-      lieuDeces: fd.get('lieuDeces'), circonstances: fd.get('circonstances'), titre: 'Relais Communautaire'
+      lieuDeces: fd.get('lieuDeces'), circonstances: fd.get('circonstances'), titre: 'Relais Communautaire', centreSante: String(fd.get('centreSante') || '').trim()
     };
     try {
       const r = await Api.call('submitDeces', payload);

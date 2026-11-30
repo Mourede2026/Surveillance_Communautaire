@@ -10,7 +10,7 @@
  * Pour publier une nouvelle version de l'interface, il suffit de remplacer les fichiers : le service worker
  * récupère automatiquement les nouveaux fichiers. Incrémenter VERSION force un renouvellement complet du cache.
  */
-const VERSION = 'sivec-v5';
+const VERSION = 'sivec-v6';
 const CACHE = VERSION + '-shell';
 const DELAI_RESEAU_MS = 4000;
 const A_METTRE_EN_CACHE = [

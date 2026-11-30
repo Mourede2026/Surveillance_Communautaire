@@ -37,8 +37,14 @@
   // ---------------- utilitaires ----------------
   const E = escHtml;
   const nomSigne = i => 'sg' + i;
+  const estVideNA = v => { const t = String(v === undefined || v === null ? '' : v).trim(); return !t || /^(na|n\/a|nd|-+)$/i.test(t); };
+  const cleFs = () => 'sivec_fs_' + (ctx && ctx.user ? ctx.user.ID : '');
+  const fsMemorise = () => { try { return localStorage.getItem(cleFs()) || ''; } catch (e) { return ''; } };
+  const memoriserFs = v => { try { if (!estVideNA(v)) localStorage.setItem(cleFs(), String(v).trim()); } catch (e) { /* stockage indisponible : sans conséquence */ } };
+  const TYPES_DECES = ['deces_maternel', 'deces_neonatal', 'autres_deces'];
+  const qualifDuRole = r => r === 'ASCQ' ? 'ASCQ' : (r === 'RCSE' ? 'RCSE' : '');
   const clientId = () => 'fn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  function lireDonnees(f) { try { const d = JSON.parse(f.Donnees || '{}'); const o = d && typeof d === 'object' ? d : {}; o.typeFiche = o.typeFiche || f.TypeFiche || 'maladie'; o.__creePar = f.CreeParNom || '';
+  function lireDonnees(f) { try { const d = JSON.parse(f.Donnees || '{}'); const o = d && typeof d === 'object' ? d : {}; o.typeFiche = o.typeFiche || f.TypeFiche || 'maladie'; o.__creePar = f.CreeParNom || ''; o.__creeParRole = f.CreeParRole || '';
     // Signature de CELUI QUI A NOTIFIÉ (jamais celle du compte qui consulte ou corrige) ; fiche en attente d'envoi = compte courant.
     o.__signature = signatures[f.CreeParId] || ((!f.CreeParId || f.CreeParId === ctx.user.ID) ? (ctx.user.Signature || '') : '');
     return o; } catch (e) { return { typeFiche: f.TypeFiche || 'maladie' }; } }
@@ -190,11 +196,24 @@
     const u = ctx.user, v = valeursParDefaut();
     return Object.assign({}, v, { depResidence: '', comResidence: '', depNotif: u.DepartementNom || '', zsNotif: u.ZoneSanitaireNom || '', comNotif: u.Role === 'ASCQ' ? (u.CommuneNom || '') : '',
       dateEnquete: v.dateNotification, arrondissementId: mesArrs.length === 1 ? mesArrs[0].ID : '',
-      enqNom: v.notifNom, enqTitre: v.notifQualif, enqTel: v.notifTel });   // fiche PFA 09_BJ : enquêteur = compte connecté (modifiable)
+      fs: fsMemorise(), enqNom: v.notifNom, enqTitre: v.notifQualif, enqTel: v.notifTel });   // fiche PFA 09_BJ : enquêteur = compte connecté (modifiable)
   }
   function monterSchema(type, valeurs) {
     formS = FicheForm.monter(document.getElementById('fnFormS'), type, { arrs: mesArrs, valeurs: valeurs, onSubmit: d => enregistrer(type, d), onReset: () => { if (confirm('Vider le formulaire ?')) nouvelleFiche(); } });
     formS.fixerBouton(validation ? '✅ Valider l\u2019alerte et envoyer la fiche' : (editId ? '💾 Enregistrer les modifications' : '💾 Enregistrer la fiche'));
+    if (TYPES_DECES.indexOf(type) !== -1) bandeauNotificateur(type);
+  }
+  // Rappel, en tête de fiche décès : le notificateur (nom, qualification, FS) et sa signature sont obligatoires.
+  function bandeauNotificateur(type) {
+    const zone = document.getElementById('fnFormS'); if (!zone) return;
+    const ancien = document.getElementById('fnNotifBandeau'); if (ancien) ancien.remove();
+    const sig = !!(ctx.user.Signature && /^data:image\/png/.test(ctx.user.Signature));
+    const b = document.createElement('div'); b.id = 'fnNotifBandeau'; b.className = 'fn-bloc';
+    b.style.cssText = 'border-color:' + (sig ? 'var(--teal-700)' : '#C0392B') + ';background:' + (sig ? '#F2FAF7' : '#FDF1EF');
+    b.innerHTML = sig
+      ? '<strong>✍️ Notificateur :</strong> <span class="petit">nom, qualification et téléphone sont repris de votre compte ; indiquez le <strong>centre de santé (FS)</strong>. Votre signature enregistrée sera imprimée sur la fiche.</span>'
+      : '<strong>⚠️ Signature non enregistrée.</strong> <span class="petit">Dessinez votre signature dans <strong>« Mon compte »</strong> (rubrique Signature) : sans elle, la fiche de décès ne peut pas être envoyée. Nom, qualification et centre de santé (FS) du notificateur sont aussi obligatoires.</span>';
+    zone.insertBefore(b, zone.firstChild);
   }
   // Affiche le formulaire du type demandé (générique ou fiche décès), vide ou pré-rempli.
   function afficherType(type, valeurs) {
@@ -567,6 +586,28 @@
       if (arr) { d.arrondissement = arr.Nom; d.comResidence = arr.CommuneNom || d.comResidence || ''; d.depResidence = arr.DepartementNom || d.depResidence || ''; }
       FicheSchemas.champs(FicheSchemas.get('maladie')).forEach(c => { if (c.siTous && c.siTous.length && !FicheSchemas.cond(c.siTous, d)) delete d[c.k]; });
     }
+    // Fiches décès : le notificateur (nom, qualification, FS) et sa signature doivent figurer sur la fiche.
+    if (TYPES_DECES.indexOf(type) !== -1) {
+      const u = ctx.user, auteur = editId ? (fiches.find(x => x.ID === editId) || {}) : {};
+      const moi = !auteur.CreeParId || auteur.CreeParId === u.ID;
+      if (estVideNA(d.notifNom)) d.notifNom = moi ? ((u.Prenom || '') + ' ' + (u.Nom || '')).trim() : (auteur.CreeParNom || '');
+      if (estVideNA(d.notifQualif)) d.notifQualif = moi ? qualifDuRole(u.Role) : qualifDuRole(auteur.CreeParRole);
+      if (!String(d.notifTel || '').trim() && moi && u.Telephone) d.notifTel = u.Telephone;
+      if (formS && formS.form) ['notifNom', 'notifQualif', 'notifTel'].forEach(k => { const el = formS.form.elements[k]; if (el && d[k] !== undefined) el.value = d[k]; });   // remplir() viderait tout le formulaire : on ne touche que ces champs
+      const lacunes = [];
+      if (estVideNA(d.notifNom)) lacunes.push({ k: 'notifNom', l: 'Nom prénom du notificateur' });
+      if (estVideNA(d.notifQualif)) lacunes.push({ k: 'notifQualif', l: 'Qualification du notificateur' });
+      if (estVideNA(d.fs)) lacunes.push({ k: 'fs', l: 'Centre de santé (FS) du notificateur — ne pas écrire NA' });
+      if (lacunes.length) {
+        marquerManquants(type, lacunes);
+        toast('Notificateur à compléter : ' + lacunes.map(m => m.l).join(', ') + '.', true);
+        return;
+      }
+      if (moi && !(u.Signature && /^data:image\/png/.test(u.Signature))) {
+        toast('Votre signature n\u2019est pas enregistrée : dessinez-la dans « Mon compte » (rubrique Signature), puis validez à nouveau la fiche.', true);
+        return;
+      }
+    }
     const manq = FicheSchemas.manquantsDetail(type, d);
     if (manq.length) {
       marquerManquants(type, manq);
@@ -579,6 +620,7 @@
       if (validation) {
         const v = validation;
         await v.finaliser({ type: type, donnees: d });
+        memoriserFs(d.fs);
         validation = null; majBandeauValidation(); nouvelleFiche();
         toast(v.messageSucces || 'Alerte validée : la fiche de notification est envoyée.');
         await charger();
@@ -586,6 +628,7 @@
         return;
       }
       const r = await Api.call('saveFicheNotif', { id: editId || '', clientId: editId ? '' : clientId(), type: type, donnees: d });
+      memoriserFs(d.fs);
       toast(r.queued ? 'Pas de réseau : la fiche est gardée sur cet appareil et sera envoyée automatiquement (elle apparaît dans la liste, en attente).' : (editId ? 'Fiche modifiée.' : 'Fiche enregistrée.'));
       nouvelleFiche();
       await charger();
@@ -633,7 +676,7 @@
     l = l || {};
     const type = FicheSchemas.typeDeDeces(typeChoisi || l.TypeDeces), sexe = (l.Sexe === 'M' || l.Sexe === 'F') ? l.Sexe : '';
     const LIEU_RC = { 1: '6', 2: '6', 3: '8', 4: '7', 5: '8', 6: '8' };   // lieux du relais → codes de la fiche officielle
-    const o = { village: l.VillageNom, adresseParent: l.Adresse, dateNaissance: isoDate(l.DateNaissance), dateDeces: isoDate(l.DateDeces), lieuDeces: LIEU_RC[l.LieuDeces] || '', arrondissementId: arrDuCas(l) };
+    const o = { village: l.VillageNom, adresseParent: l.Adresse, dateNaissance: isoDate(l.DateNaissance), dateDeces: isoDate(l.DateDeces), lieuDeces: LIEU_RC[l.LieuDeces] || '', arrondissementId: arrDuCas(l), fs: l.CentreSante };
     if (type === 'deces_neonatal') Object.assign(o, { nomEnfant: l.Nom, nomMere: l.NomParent, tel: l.TelephoneParent, ageJours: l.AgeJours, sexeEnfant: sexe === 'M' ? '1' : sexe === 'F' ? '2' : '' });
     else if (type === 'deces_maternel') Object.assign(o, { nomDefunte: l.Nom, tel: l.TelephoneParent, ageAns: l.AgeAnnees });
     else Object.assign(o, { nomDefunt: l.Nom, nomProche: l.NomParent, telProche: l.TelephoneParent, sexe: sexe, ageAns: l.AgeAnnees, causePrincipale: l.CauseProbable });

@@ -569,3 +569,47 @@ table.rs-part th { width: 52%; text-align: left; }
 .rs-fig .rs-photo { width: 100%; height: auto; max-height: 360px; object-fit: contain; border: 1px solid #999; border-radius: 4px; background: #fafafa; }
 .rs-fig figcaption { font-size: .75rem; color: #555; margin-top: 2px; }
 @media (max-width: 640px) { .rs-fig { max-width: 100%; flex-basis: 100%; } }
+
+/* ---- Position GPS d'une notification (assets/geoloc.js) ---- */
+.geo-notif .geo-ligne { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.geo-notif .geo-etat { flex: 1 1 220px; font-size: .88rem; color: var(--ink-soft); }
+.geo-notif .geo-etat.ok { color: #1B7A4F; font-weight: 600; }
+.geo-notif .geo-etat.avert { color: #9A6200; font-weight: 600; }
+.geo-notif .geo-etat.err { color: #B23; font-weight: 600; }
+.geo-notif .geo-indispo { display: block; margin-top: 10px; font-size: .85rem; font-weight: 500; }
+.geo-notif .geo-indispo[hidden] { display: none; }
+.geo-notif .geo-indispo input { width: auto; margin-right: 6px; }
+form [aria-invalid="true"] { border-color: #B23 !important; box-shadow: 0 0 0 2px rgba(178, 34, 51, .18); }
+:root[data-theme="dark"] .geo-notif .geo-etat.ok { color: #6FD9A5; }
+:root[data-theme="dark"] .geo-notif .geo-etat.avert { color: #F2C066; }
+:root[data-theme="dark"] .geo-notif .geo-etat.err { color: #FF9AA6; }
+
+/* ---- Carte des cas notifiés (assets/carte-cas.js) ---- */
+.carte-barre { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.carte-barre label { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; color: var(--ink-soft); }
+.carte-barre select { width: auto; min-width: 150px; }
+.carte-resume { margin: 4px 0 8px; }
+.carte-map { height: 460px; width: 100%; border: 1px solid var(--line); border-radius: var(--radius); background: #E8EEF0; z-index: 0; }
+.carte-note { margin: 6px 0 0; color: #9A6200; }
+.carte-legende { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.carte-leg { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font-size: .8rem; font-weight: 500; cursor: pointer; }
+.carte-leg:hover { background: var(--tint-2); }
+.carte-leg b { background: var(--tint-2); color: var(--teal-900); border-radius: 999px; padding: 0 7px; font-size: .75rem; }
+.carte-leg.off { opacity: .45; text-decoration: line-through; }
+.carte-cle { margin-top: 10px; font-size: .82rem; }
+.carte-cle summary { cursor: pointer; color: var(--teal-700); font-weight: 600; }
+.carte-cle-liste { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
+.carte-cle-item { display: inline-flex; align-items: center; gap: 6px; }
+.carte-cle-liste .petit { flex-basis: 100%; margin: 4px 0 0; }
+.carte-pt { background: none; border: 0; }
+.carte-pt svg { display: block; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .45)); }
+.carte-popup { font-size: .82rem; line-height: 1.45; color: #17231F; }
+.carte-popup strong { font-size: .92rem; }
+.carte-popup .carte-coord { color: #55655F; font-size: .76rem; }
+.carte-statut { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .74rem; font-weight: 600; }
+.carte-statut.ok { background: #DDF3E8; color: #14633F; }
+.carte-statut.att { background: #FFF0D1; color: #8A5A00; }
+@media (max-width: 700px) { .carte-map { height: 380px; } }
+:root[data-theme="dark"] .carte-leg { background: var(--card); }
+:root[data-theme="dark"] .carte-leg b { background: #22362F; color: var(--ink); }
+:root[data-theme="dark"] .carte-cle summary { color: var(--teal-500); }

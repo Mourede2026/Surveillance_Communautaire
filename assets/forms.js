@@ -35,6 +35,49 @@ const CIRCONSTANCES_DECES = [
 
 function todayISO() { return new Date().toISOString().slice(0, 10); }
 
+// Date du jour sur le téléphone (heure locale) : sert à interdire les dates futures.
+function aujourdhuiLocal_() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const vide_ = (v) => String(v == null ? '' : v).replace(/[\s ]+/g, '') === '';
+
+// Contrôle d'une notification AVANT envoi : aucune notification « à blanc » (le serveur refait les mêmes contrôles).
+// Retourne { champ, message } pour la première anomalie, ou null si tout est correct.
+function controleAlerte_(fd) {
+  const nb = ['personnesTouchees', 'personnesMortes', 'animauxMalades', 'animauxMorts'].map(k => vide_(fd.get(k)) ? 0 : Number(fd.get(k)));
+  const type = String(fd.get('typeAlerte') || '');
+  const auj = aujourdhuiLocal_(), debut = fd.get('dateDebutMaladie'), notif = fd.get('dateNotification');
+  if (vide_(fd.get('nom')) || String(fd.get('nom')).trim().length < 2) return { champ: 'nom', message: 'Indiquez le nom et les prénoms du cas.' };
+  if (!type) return { champ: 'typeAlerte', message: 'Choisissez un type d\'alerte.' };
+  if (/^20\./.test(type) && vide_(fd.get('autrePreciser'))) return { champ: 'autrePreciser', message: 'Précisez l\'événement inhabituel (champ « Si Autre, préciser »).' };
+  if (vide_(debut)) return { champ: 'dateDebutMaladie', message: 'Indiquez la date de début de la maladie.' };
+  if (vide_(notif)) return { champ: 'dateNotification', message: 'Indiquez la date de notification.' };
+  if (debut > auj || notif > auj) return { champ: debut > auj ? 'dateDebutMaladie' : 'dateNotification', message: 'Les dates ne peuvent pas être dans le futur.' };
+  if (debut > notif) return { champ: 'dateDebutMaladie', message: 'La date de début de la maladie ne peut pas être après la date de notification.' };
+  if (nb.some(n => !isFinite(n) || n < 0 || Math.floor(n) !== n)) return { champ: 'personnesTouchees', message: 'Les nombres de personnes et d\'animaux doivent être des entiers positifs ou nuls.' };
+  if (nb.reduce((a, b) => a + b, 0) < 1) return { champ: 'personnesTouchees', message: 'Indiquez au moins une personne ou un animal touché (ou décédé).' };
+  if (vide_(fd.get('centreSante'))) return { champ: 'centreSante', message: 'Indiquez le centre de santé rattaché.' };
+  return null;
+}
+function controleDeces_(fd) {
+  const auj = aujourdhuiLocal_(), dDeces = fd.get('dateDeces'), notif = fd.get('dateNotification');
+  if (vide_(fd.get('nom')) || String(fd.get('nom')).trim().length < 2) return { champ: 'nom', message: 'Indiquez le nom et les prénoms du défunt.' };
+  if (vide_(fd.get('typeDeces'))) return { champ: 'typeDeces', message: 'Choisissez le type de décès.' };
+  if (vide_(dDeces)) return { champ: 'dateDeces', message: 'Indiquez la date du décès.' };
+  if (vide_(notif)) return { champ: 'dateNotification', message: 'Indiquez la date de notification.' };
+  if (dDeces > auj || notif > auj) return { champ: dDeces > auj ? 'dateDeces' : 'dateNotification', message: 'Les dates ne peuvent pas être dans le futur.' };
+  if (dDeces > notif) return { champ: 'dateDeces', message: 'La date du décès ne peut pas être après la date de notification.' };
+  if (vide_(fd.get('lieuDeces'))) return { champ: 'lieuDeces', message: 'Indiquez le lieu du décès.' };
+  if (vide_(fd.get('circonstances'))) return { champ: 'circonstances', message: 'Indiquez les circonstances du décès.' };
+  if (vide_(fd.get('centreSante'))) return { champ: 'centreSante', message: 'Indiquez le centre de santé rattaché.' };
+  return null;
+}
+// Affiche le problème et place le curseur sur la rubrique concernée.
+function signalerChamp_(form, anomalie) {
+  form.querySelectorAll('[aria-invalid]').forEach(e => e.removeAttribute('aria-invalid'));
+  const el = form.elements[anomalie.champ];
+  if (el) { el.setAttribute('aria-invalid', 'true'); try { el.focus(); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignoré */ } }
+  toast(anomalie.message, true);
+}
+
 // Semaine épidémiologique en cours, déterminée depuis le calendrier importé par le National —
 // jamais saisie manuellement par le RC : un cas est toujours notifié dans la semaine en cours.
 async function semaineCouranteAffichage_() {
@@ -102,9 +145,10 @@ async function buildAlerteForm(form, user) {
   form.innerHTML = `
     ${periodeHeader_(semaineInfo)}
     ${geoHeader_(user, grappeHtml)}
+    ${Geoloc.bloc()}
     <fieldset>
       <legend>Identification du cas</legend>
-      <div class="field"><label>Nom(s) & prénoms du cas</label><input name="nom" required></div>
+      <div class="field"><label>Nom(s) & prénoms du cas</label><input name="nom" required minlength="2"></div>
       <div class="grid grid-2">
         <div class="field"><label>Sexe</label><select name="sexe"><option value="M">M</option><option value="F">F</option></select></div>
         <div class="field"><label>Téléphone du cas (ou parent)</label><input name="telephone"></div>
@@ -122,8 +166,8 @@ async function buildAlerteForm(form, user) {
       </div>
       <div class="field"><label>Si "Autre", préciser</label><input name="autrePreciser"></div>
       <div class="grid grid-2">
-        <div class="field"><label>Date de début de la maladie</label><input name="dateDebutMaladie" type="date" required></div>
-        <div class="field"><label>Date de notification</label><input name="dateNotification" type="date" value="${todayISO()}" required></div>
+        <div class="field"><label>Date de début de la maladie</label><input name="dateDebutMaladie" type="date" max="${aujourdhuiLocal_()}" required></div>
+        <div class="field"><label>Date de notification</label><input name="dateNotification" type="date" value="${aujourdhuiLocal_()}" max="${aujourdhuiLocal_()}" required></div>
       </div>
     </fieldset>
     <fieldset>
@@ -152,27 +196,42 @@ async function buildAlerteForm(form, user) {
     </fieldset>
     <button type="submit" class="btn-block" ${semaineInfo ? '' : 'disabled'}>Envoyer la notification d'alerte</button>
   `;
+  const gps = Geoloc.attacher(form);
+  let enCours = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(form);
-    const signes = fd.getAll('signes');
-    const payload = {
-      annee: fd.get('annee'), semaineEpi: fd.get('semaineEpi'), mois: new Date().getMonth() + 1,
-      departement: user.DepartementNom, zoneSanitaire: '', communeId: user.CommuneId, arrondissementId: user.ArrondissementId,
-      villageId: user.VillageId, villageNom: user.VillageNom, grappeNom: fd.get('grappeNom'),
-      adresse: fd.get('adresse'), nom: fd.get('nom'), sexe: fd.get('sexe'),
-      telephone: fd.get('telephone'), dateNaissance: fd.get('dateNaissance'), age: fd.get('age'),
-      typeAlerte: fd.get('typeAlerte'), autrePreciser: fd.get('autrePreciser'),
-      dateDebutMaladie: fd.get('dateDebutMaladie'), dateNotification: fd.get('dateNotification'),
-      signes, personnesTouchees: fd.get('personnesTouchees'), personnesMortes: fd.get('personnesMortes'),
-      animauxMalades: fd.get('animauxMalades'), animauxMorts: fd.get('animauxMorts'), enCours: fd.get('enCours'),
-      titre: 'Relais Communautaire', centreSante: fd.get('centreSante')
-    };
+    if (enCours) return;
+    const anomalie = controleAlerte_(new FormData(form));
+    if (anomalie) return signalerChamp_(form, anomalie);
+    enCours = true;
+    const bouton = form.querySelector('button[type=submit]'); bouton.disabled = true;
     try {
+      // La position GPS est obligatoire : on s'assure qu'elle est là (et récente) avant d'envoyer.
+      if (!gps.position()) toast('Recherche de votre position GPS…');
+      await gps.assurerPosition();
+      const erreurGps = gps.verifier();
+      if (erreurGps) { toast(erreurGps, true); return; }
+      const fd = new FormData(form);
+      const signes = fd.getAll('signes');
+      const t = (k) => String(fd.get(k) == null ? '' : fd.get(k)).trim();
+      const payload = Object.assign({
+        annee: fd.get('annee'), semaineEpi: fd.get('semaineEpi'), mois: new Date().getMonth() + 1,
+        departement: user.DepartementNom, zoneSanitaire: '', communeId: user.CommuneId, arrondissementId: user.ArrondissementId,
+        villageId: user.VillageId, villageNom: user.VillageNom, grappeNom: fd.get('grappeNom'),
+        adresse: t('adresse'), nom: t('nom'), sexe: fd.get('sexe'),
+        telephone: t('telephone'), dateNaissance: fd.get('dateNaissance'), age: t('age'),
+        typeAlerte: fd.get('typeAlerte'), autrePreciser: t('autrePreciser'),
+        dateDebutMaladie: fd.get('dateDebutMaladie'), dateNotification: fd.get('dateNotification'),
+        signes, personnesTouchees: fd.get('personnesTouchees'), personnesMortes: fd.get('personnesMortes'),
+        animauxMalades: fd.get('animauxMalades'), animauxMorts: fd.get('animauxMorts'), enCours: fd.get('enCours'),
+        titre: 'Relais Communautaire', centreSante: t('centreSante')
+      }, gps.champs());
       const r = await Api.call('submitAlerte', payload);
       toast(r && r.queued ? 'Pas de réseau : alerte enregistrée sur ce téléphone. Elle sera envoyée à votre ASCQ dès le retour de la connexion.' : 'Alerte notifiée avec succès. Votre ASCQ a été informé.');
       form.reset();
+      gps.reinitialiser();
     } catch (err) { toast(err.message, true); }
+    finally { enCours = false; bouton.disabled = !semaineInfo; }
   });
 }
 
@@ -182,9 +241,10 @@ async function buildDecesForm(form, user) {
   form.innerHTML = `
     ${periodeHeader_(semaineInfo)}
     ${geoHeader_(user, grappeHtml)}
+    ${Geoloc.bloc()}
     <fieldset>
       <legend>Identification du/de la défunt(e)</legend>
-      <div class="field"><label>Nom(s) & prénoms du défunt(e)</label><input name="nom" required></div>
+      <div class="field"><label>Nom(s) & prénoms du défunt(e)</label><input name="nom" required minlength="2"></div>
       <div class="grid grid-2">
         <div class="field"><label>Nom d'un parent ou proche</label><input name="nomParent"></div>
         <div class="field"><label>Téléphone d'un parent ou proche</label><input name="telephoneParent"></div>
@@ -204,8 +264,8 @@ async function buildDecesForm(form, user) {
         <select name="typeDeces" required>${TYPES_DECES.map(t => `<option value="${t.v}">${t.l}</option>`).join('')}</select>
       </div>
       <div class="grid grid-2">
-        <div class="field"><label>Date du décès</label><input name="dateDeces" type="date" required></div>
-        <div class="field"><label>Date de notification</label><input name="dateNotification" type="date" value="${todayISO()}" required></div>
+        <div class="field"><label>Date du décès</label><input name="dateDeces" type="date" max="${aujourdhuiLocal_()}" required></div>
+        <div class="field"><label>Date de notification</label><input name="dateNotification" type="date" value="${aujourdhuiLocal_()}" max="${aujourdhuiLocal_()}" required></div>
       </div>
       <div class="grid grid-2">
         <div class="field"><label>Lieu du décès</label>
@@ -226,22 +286,36 @@ async function buildDecesForm(form, user) {
     </fieldset>
     <button type="submit" class="btn-block" ${semaineInfo ? '' : 'disabled'}>Envoyer la notification de décès</button>
   `;
+  const gps = Geoloc.attacher(form);
+  let enCours = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(form);
-    const payload = {
-      annee: fd.get('annee'), semaineEpi: fd.get('semaineEpi'), mois: new Date().getMonth() + 1,
-      departement: user.DepartementNom, zoneSanitaire: '', communeId: user.CommuneId, arrondissementId: user.ArrondissementId,
-      villageId: user.VillageId, villageNom: user.VillageNom, grappeNom: fd.get('grappeNom'),
-      nom: fd.get('nom'), nomParent: fd.get('nomParent'), telephoneParent: fd.get('telephoneParent'),
-      sexe: fd.get('sexe'), dateNaissance: fd.get('dateNaissance'), ageAnnees: fd.get('ageAnnees'), ageMois: fd.get('ageMois'),
-      typeDeces: fd.get('typeDeces'), dateDeces: fd.get('dateDeces'), dateNotification: fd.get('dateNotification'),
-      lieuDeces: fd.get('lieuDeces'), circonstances: fd.get('circonstances'), titre: 'Relais Communautaire', centreSante: String(fd.get('centreSante') || '').trim()
-    };
+    if (enCours) return;
+    const anomalie = controleDeces_(new FormData(form));
+    if (anomalie) return signalerChamp_(form, anomalie);
+    enCours = true;
+    const bouton = form.querySelector('button[type=submit]'); bouton.disabled = true;
     try {
+      if (!gps.position()) toast('Recherche de votre position GPS…');
+      await gps.assurerPosition();
+      const erreurGps = gps.verifier();
+      if (erreurGps) { toast(erreurGps, true); return; }
+      const fd = new FormData(form);
+      const t = (k) => String(fd.get(k) == null ? '' : fd.get(k)).trim();
+      const payload = Object.assign({
+        annee: fd.get('annee'), semaineEpi: fd.get('semaineEpi'), mois: new Date().getMonth() + 1,
+        departement: user.DepartementNom, zoneSanitaire: '', communeId: user.CommuneId, arrondissementId: user.ArrondissementId,
+        villageId: user.VillageId, villageNom: user.VillageNom, grappeNom: fd.get('grappeNom'),
+        nom: t('nom'), nomParent: t('nomParent'), telephoneParent: t('telephoneParent'),
+        sexe: fd.get('sexe'), dateNaissance: fd.get('dateNaissance'), ageAnnees: fd.get('ageAnnees'), ageMois: fd.get('ageMois'),
+        typeDeces: fd.get('typeDeces'), dateDeces: fd.get('dateDeces'), dateNotification: fd.get('dateNotification'),
+        lieuDeces: fd.get('lieuDeces'), circonstances: fd.get('circonstances'), titre: 'Relais Communautaire', centreSante: t('centreSante')
+      }, gps.champs());
       const r = await Api.call('submitDeces', payload);
       toast(r && r.queued ? 'Pas de réseau : décès enregistré sur ce téléphone. Il sera envoyé à votre ASCQ dès le retour de la connexion.' : 'Décès notifié avec succès. Votre ASCQ a été informé.');
       form.reset();
+      gps.reinitialiser();
     } catch (err) { toast(err.message, true); }
+    finally { enCours = false; bouton.disabled = !semaineInfo; }
   });
 }

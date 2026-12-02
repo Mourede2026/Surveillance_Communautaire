@@ -116,13 +116,15 @@ const COLS = {
     'DateNaissance','Age','GPSLon','GPSLat','TypeAlerte','AutrePreciser','DateDebutMaladie',
     'DateNotification','Signes','PersonnesTouchees','PersonnesMortes','AnimauxMalades',
     'AnimauxMorts','EnCours','NotificateurId','NotificateurNom','Titre','CentreSante',
-    'DateSaisie','Statut','InvestigationId','ClientId','HorsLigne','SynchroniseLe','ModifieParAscq','DateModification','TypeAlerteInitial'],
+    'DateSaisie','Statut','InvestigationId','ClientId','HorsLigne','SynchroniseLe','ModifieParAscq','DateModification','TypeAlerteInitial',
+    'GPSPrecision','GPSDate','GPSSource'],
   Deces: ['ID','Annee','SemaineEpi','Mois','NPI','NDeces','Departement','ZoneSanitaire',
     'CommuneId','ArrondissementId','VillageId','NGrappe','Adresse','Nom','NomParent',
     'TelephoneParent','DateNaissance','AgeAnnees','AgeMois','AgeJours','Sexe','GPSLon','GPSLat',
     'TypeDeces','DateDeces','DateNotification','LieuDeces','Circonstances','CauseProbable',
     'NotificateurId','NotificateurNom','Titre','CentreSante','DateSaisie','Statut','InvestigationId',
-    'ConfirmePar','ConfirmeParNom','DateConfirmation','CommentaireConfirmation','ClientId','HorsLigne','SynchroniseLe','ModifieParAscq','DateModification','TypeDecesInitial'],
+    'ConfirmePar','ConfirmeParNom','DateConfirmation','CommentaireConfirmation','ClientId','HorsLigne','SynchroniseLe','ModifieParAscq','DateModification','TypeDecesInitial',
+    'GPSPrecision','GPSDate','GPSSource'],
   Investigations: ['ID','RefType','RefId','ASCQId','Departement','ZoneSanitaire','CommuneId',
     'ArrondissementId','VillageId','Relais','TelRelais','ASCQNom','TelASCQ','GPSLon','GPSLat',
     'EvenementAvere','Source','Maladie','Description','Circonstances','DateSurvenue',
@@ -245,6 +247,7 @@ function doPost(e) {
       getListePresence: () => getListePresence_(user, payload),
       listSuperviseurs: () => listSuperviseurs_(user),
       listAlertesValidees: () => listAlertesValidees_(user),
+      getCarteCas: () => getCarteCas_(user, payload),
       createActivite: () => createActivite_(user, payload),
       updateActivite: () => updateActivite_(user, payload),
       commenterActivite: () => commenterActivite_(user, payload),
@@ -1363,7 +1366,8 @@ const ALERTE_FIELD_MAP = {
   departement: 'Departement', zoneSanitaire: 'ZoneSanitaire', communeId: 'CommuneId',
   arrondissementId: 'ArrondissementId', villageId: 'VillageId', grappeNom: 'NGrappe',
   adresse: 'Adresse', nom: 'Nom', sexe: 'Sexe', telephone: 'Telephone',
-  dateNaissance: 'DateNaissance', age: 'Age', gpsLon: 'GPSLon', gpsLat: 'GPSLat',
+  dateNaissance: 'DateNaissance', age: 'Age',
+  // Position GPS : plus copiée telle quelle depuis le formulaire, elle est contrôlée puis écrite par gpsDepuisPayload_.
   typeAlerte: 'TypeAlerte', autrePreciser: 'AutrePreciser', dateDebutMaladie: 'DateDebutMaladie',
   dateNotification: 'DateNotification', personnesTouchees: 'PersonnesTouchees',
   personnesMortes: 'PersonnesMortes', animauxMalades: 'AnimauxMalades', animauxMorts: 'AnimauxMorts',
@@ -1375,7 +1379,7 @@ const DECES_FIELD_MAP = {
   arrondissementId: 'ArrondissementId', villageId: 'VillageId', grappeNom: 'NGrappe',
   adresse: 'Adresse', nom: 'Nom', nomParent: 'NomParent', telephoneParent: 'TelephoneParent',
   dateNaissance: 'DateNaissance', ageAnnees: 'AgeAnnees', ageMois: 'AgeMois', ageJours: 'AgeJours',
-  sexe: 'Sexe', gpsLon: 'GPSLon', gpsLat: 'GPSLat', typeDeces: 'TypeDeces', dateDeces: 'DateDeces',
+  sexe: 'Sexe', typeDeces: 'TypeDeces', dateDeces: 'DateDeces',
   dateNotification: 'DateNotification', lieuDeces: 'LieuDeces', circonstances: 'Circonstances',
   causeProbable: 'CauseProbable', titre: 'Titre', centreSante: 'CentreSante'
 };
@@ -1413,11 +1417,94 @@ function tracesHorsLigne_(p) {
 }
 function mentionHorsLigne_(t) { return t._saisie ? ' (saisie hors connexion le ' + t._saisie.slice(8, 10) + '/' + t._saisie.slice(5, 7) + ' à ' + t._saisie.slice(11, 16) + ')' : ''; }
 
+// ---- Contrôle des notifications : aucune notification « à blanc » ----
+// Le formulaire du relais fait déjà ces contrôles à l'écran ; le serveur les refait, car un envoi mis en file hors
+// connexion, une ancienne version de l'application ou un appel direct à l'API ne passent pas par l'écran.
+function texteVide_(v) { return v === undefined || v === null || String(v).replace(/[\s ]+/g, '') === ''; }
+function dateAujourdhui_() { return Utilities.formatDate(new Date(), 'Africa/Porto-Novo', 'yyyy-MM-dd'); }
+function dateJourValide_(v) {
+  const t = String(v === undefined || v === null ? '' : v).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return '';
+  const d = new Date(t + 'T00:00:00Z');
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === t ? t : '';
+}
+function entierPositifOuVide_(v) { if (texteVide_(v)) return 0; const n = Number(v); return isFinite(n) && n >= 0 && n <= 100000 && Math.floor(n) === n ? n : -1; }
+// Une date « du jour » tolère un jour d'écart (téléphone réglé sur un autre fuseau).
+function datePasFuture_(t) { const d = new Date(dateAujourdhui_() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return t <= d.toISOString().slice(0, 10); }
+
+function completerGeoRc_(actor, p) {
+  ['communeId', 'arrondissementId', 'villageId'].forEach(k => { const col = { communeId: 'CommuneId', arrondissementId: 'ArrondissementId', villageId: 'VillageId' }[k]; if (texteVide_(p[k]) && !texteVide_(actor[col])) p[k] = actor[col]; });
+  if (texteVide_(p.villageNom) && !texteVide_(actor.VillageNom)) p.villageNom = actor.VillageNom;
+}
+
+function validerNotificationAlerte_(actor, p) {
+  completerGeoRc_(actor, p);
+  if (texteVide_(p.arrondissementId) || texteVide_(p.villageId)) return 'Votre compte n\'est rattaché à aucun village : la notification ne pourrait être vue par personne. Contactez votre ASCQ.';
+  if (texteVide_(p.annee) || texteVide_(p.semaineEpi)) return 'La semaine épidémiologique est absente : la notification ne peut pas être enregistrée.';
+  if (texteVide_(p.nom) || String(p.nom).trim().length < 2) return 'Indiquez le nom et les prénoms du cas.';
+  const type = String(p.typeAlerte || '').trim();
+  if (TYPES_ALERTE_.indexOf(type) === -1) return 'Choisissez un type d\'alerte.';
+  if (/^20\./.test(type) && texteVide_(p.autrePreciser)) return 'Précisez l\'événement inhabituel (champ « Si Autre, préciser »).';
+  const debut = dateJourValide_(p.dateDebutMaladie), notif = dateJourValide_(p.dateNotification);
+  if (!debut) return 'Indiquez la date de début de la maladie.';
+  if (!notif) return 'Indiquez la date de notification.';
+  if (!datePasFuture_(debut) || !datePasFuture_(notif)) return 'Les dates ne peuvent pas être dans le futur.';
+  if (debut > notif) return 'La date de début de la maladie ne peut pas être après la date de notification.';
+  if (texteVide_(p.centreSante)) return 'Indiquez le centre de santé rattaché.';
+  const nb = ['personnesTouchees', 'personnesMortes', 'animauxMalades', 'animauxMorts'].map(k => entierPositifOuVide_(p[k]));
+  if (nb.some(n => n < 0)) return 'Les nombres de personnes et d\'animaux doivent être des entiers positifs ou nuls.';
+  if (nb.reduce((a, b) => a + b, 0) < 1) return 'Indiquez au moins une personne ou un animal touché (ou décédé).';
+  return '';
+}
+
+function validerNotificationDeces_(actor, p) {
+  completerGeoRc_(actor, p);
+  if (texteVide_(p.arrondissementId) || texteVide_(p.villageId)) return 'Votre compte n\'est rattaché à aucun village : la notification ne pourrait être vue par personne. Contactez votre ASCQ.';
+  if (texteVide_(p.annee) || texteVide_(p.semaineEpi)) return 'La semaine épidémiologique est absente : la notification ne peut pas être enregistrée.';
+  if (texteVide_(p.nom) || String(p.nom).trim().length < 2) return 'Indiquez le nom et les prénoms du défunt.';
+  if (!/^[1-5]$/.test(String(p.typeDeces || '').trim())) return 'Choisissez le type de décès.';
+  if (!/^[1-6]$/.test(String(p.lieuDeces || '').trim())) return 'Indiquez le lieu du décès.';
+  if (!/^[1-7]$/.test(String(p.circonstances || '').trim())) return 'Indiquez les circonstances du décès.';
+  const dDeces = dateJourValide_(p.dateDeces), notif = dateJourValide_(p.dateNotification);
+  if (!dDeces) return 'Indiquez la date du décès.';
+  if (!notif) return 'Indiquez la date de notification.';
+  if (!datePasFuture_(dDeces) || !datePasFuture_(notif)) return 'Les dates ne peuvent pas être dans le futur.';
+  if (dDeces > notif) return 'La date du décès ne peut pas être après la date de notification.';
+  if (texteVide_(p.centreSante)) return 'Indiquez le centre de santé rattaché.';
+  return '';
+}
+
+// ---- Position GPS de chaque cas notifié ----
+// Le relais prend sa position avec son téléphone au moment de la notification (le GPS marche sans réseau). Le serveur
+// vérifie les coordonnées et les range dans GPSLat / GPSLon (+ précision en mètres, date de la prise, origine).
+// Sans position valable la notification est refusée, sauf si le relais déclare explicitement ne pas pouvoir la prendre
+// (GPSSource = « Indisponible » : la notification part quand même, un retard d'alerte serait pire qu'un point manquant).
+// Les envois mis en file par une ancienne version de l'application (aucune clé GPS) sont acceptés sans position.
+function gpsDepuisPayload_(p) {
+  const vide = { GPSLat: '', GPSLon: '', GPSPrecision: '', GPSDate: '' };
+  const aGps = !(texteVide_(p.gpsLat) && texteVide_(p.gpsLon));
+  if (aGps) {
+    // Les DEUX coordonnées sont indispensables : une seule (l'autre vide) ne doit jamais être lue comme 0.
+    if (texteVide_(p.gpsLat) || texteVide_(p.gpsLon)) return { error: 'La position GPS est incomplète : reprenez votre position.' };
+    const la = Number(String(p.gpsLat).replace(',', '.')), lo = Number(String(p.gpsLon).replace(',', '.'));
+    if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180 || (la === 0 && lo === 0)) return { error: 'La position GPS reçue est invalide : reprenez votre position.' };
+    const pr = Number(p.gpsPrecision), d = p.gpsDate ? new Date(p.gpsDate) : null, t = d ? d.getTime() : NaN;
+    const dateGps = !isNaN(t) && t <= Date.now() + 5 * 60000 && t >= Date.now() - 90 * 86400000 ? Utilities.formatDate(d, 'Africa/Porto-Novo', 'yyyy-MM-dd HH:mm:ss') : nowStr_();
+    return { champs: { GPSLat: Math.round(la * 1e6) / 1e6, GPSLon: Math.round(lo * 1e6) / 1e6, GPSPrecision: isFinite(pr) && pr >= 0 ? Math.round(pr) : '', GPSDate: dateGps, GPSSource: 'Appareil' } };
+  }
+  if (p.gpsIndisponible === true || p.gpsIndisponible === 'true' || p.gpsIndisponible === 'Oui') return { champs: Object.assign({}, vide, { GPSSource: 'Indisponible' }) };
+  const clesGps = ['gpsLat', 'gpsLon', 'gpsIndisponible'].some(k => p[k] !== undefined);
+  if (!clesGps) return { champs: Object.assign({}, vide, { GPSSource: '' }) };
+  return { error: 'La position GPS est obligatoire : prenez votre position avant d\'envoyer la notification.' };
+}
+
 function submitAlerte_(actor, p) {
   if (actor.Role !== ROLES.RC) return { ok: false, error: 'Seul un Relais Communautaire peut soumettre ce formulaire.' };
   const deja = dejaRecu_(SHEETS.ALERTES, actor, p); if (deja) return { ok: true, alerte: deja, doublon: true };
+  const erreur = validerNotificationAlerte_(actor, p); if (erreur) return { ok: false, error: erreur };
+  const gps = gpsDepuisPayload_(p); if (gps.error) return { ok: false, error: gps.error };
   const trace = tracesHorsLigne_(p);
-  const obj = Object.assign(mapFields_(p, ALERTE_FIELD_MAP), {
+  const obj = Object.assign(mapFields_(p, ALERTE_FIELD_MAP), gps.champs, {
     ID: newId_('ALT'), NotificateurId: actor.ID, NotificateurNom: actor.Prenom + ' ' + actor.Nom,
     DateSaisie: trace.DateSaisie, ClientId: trace.ClientId, HorsLigne: trace.HorsLigne, SynchroniseLe: trace.SynchroniseLe, Statut: 'Nouveau', InvestigationId: '',
     Signes: Array.isArray(p.signes) ? p.signes.join('|') : (p.signes || '')
@@ -1430,8 +1517,10 @@ function submitAlerte_(actor, p) {
 function submitDeces_(actor, p) {
   if (actor.Role !== ROLES.RC) return { ok: false, error: 'Seul un Relais Communautaire peut soumettre ce formulaire.' };
   const deja = dejaRecu_(SHEETS.DECES, actor, p); if (deja) return { ok: true, deces: deja, doublon: true };
+  const erreur = validerNotificationDeces_(actor, p); if (erreur) return { ok: false, error: erreur };
+  const gps = gpsDepuisPayload_(p); if (gps.error) return { ok: false, error: gps.error };
   const trace = tracesHorsLigne_(p);
-  const obj = Object.assign(mapFields_(p, DECES_FIELD_MAP), {
+  const obj = Object.assign(mapFields_(p, DECES_FIELD_MAP), gps.champs, {
     ID: newId_('DC'), NotificateurId: actor.ID, NotificateurNom: actor.Prenom + ' ' + actor.Nom,
     DateSaisie: trace.DateSaisie, ClientId: trace.ClientId, HorsLigne: trace.HorsLigne, SynchroniseLe: trace.SynchroniseLe, Statut: 'Nouveau', InvestigationId: ''
   });
@@ -1561,6 +1650,11 @@ const CHAMPS_MODIFIABLES = {
   DECES: { Nom: 'texte', NomParent: 'texte', TelephoneParent: 'texte', Sexe: 'sexe', DateNaissance: 'date', AgeAnnees: 'entier', AgeMois: 'entier', TypeDeces: 'code',
     DateDeces: 'date', DateNotification: 'date', LieuDeces: 'code', Circonstances: 'code', Adresse: 'texte', CentreSante: 'texte', CauseProbable: 'texte' }
 };
+// Rubriques qui ne peuvent jamais être vides (à la notification comme à la correction par l'ASCQ).
+const CHAMPS_OBLIGATOIRES = {
+  ALERTE: ['Nom', 'TypeAlerte', 'DateDebutMaladie', 'DateNotification', 'CentreSante'],
+  DECES: ['Nom', 'TypeDeces', 'DateDeces', 'DateNotification', 'LieuDeces', 'Circonstances', 'CentreSante']
+};
 const LIBELLE_CHAMP = {
   Nom: 'nom', Sexe: 'sexe', Telephone: 'téléphone', DateNaissance: 'date de naissance', Age: 'âge', Adresse: 'adresse', TypeAlerte: 'type d\'alerte', AutrePreciser: 'précision',
   DateDebutMaladie: 'date de début', DateNotification: 'date de notification', Signes: 'signes', PersonnesTouchees: 'personnes touchées', PersonnesMortes: 'personnes décédées',
@@ -1639,6 +1733,8 @@ function modifierNotificationRc_(actor, p) {
     const n = normaliserChamp_(autorises[col], champs[col]);
     if (!n.ok) return { ok: false, error: (LIBELLE_CHAMP[col] || col) + ' : ' + n.error };
     if (col === 'Nom' && !n.valeur) return { ok: false, error: 'Le nom du cas est obligatoire.' };
+    // Une correction ne doit jamais vider une rubrique obligatoire : la notification redeviendrait « à blanc ».
+    if (CHAMPS_OBLIGATOIRES[c.type].indexOf(col) !== -1 && texteVide_(n.valeur)) return { ok: false, error: (LIBELLE_CHAMP[col] || col) + ' : cette rubrique est obligatoire.' };
     const ancien = autorises[col] === 'date' ? dateIso_(ligne[col]) : String(ligne[col] === null || ligne[col] === undefined ? '' : ligne[col]);
     if (String(n.valeur) !== ancien) { changes[col] = n.valeur; avant[col] = ancien; apres[col] = n.valeur; }
   }
@@ -1826,6 +1922,54 @@ function listAlertesValidees_(actor) {
   });
   out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return { ok: true, alertes: out.slice(0, 500) };
+}
+
+// ============================================================
+// CARTE DES CAS : un point par alerte ou décès notifié, avec la position GPS prise par le relais.
+// Même périmètre et mêmes règles que les listes (listScoped_) : PF, RCSE, Département et National ne voient un cas
+// qu'une fois validé par l'ASCQ ; l'ASCQ voit aussi les cas encore à investiguer / à confirmer. Les fausses alertes
+// (événement non avéré, décès non confirmé) ne sont pas cartographiées. Aucun nom de patient n'est renvoyé.
+// ============================================================
+function coordGps_(v) { if (texteVide_(v)) return null; const n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : null; }
+
+function getCarteCas_(actor, p) {
+  if (actor.Role === ROLES.RC) return { ok: false, error: 'Réservé aux niveaux supérieurs au relais communautaire.' };
+  const geo = contexteGeo_(), invs = {};
+  readSheet_(SHEETS.INVESTIGATIONS).forEach(i => { invs[i.ID] = i; });
+  const points = []; let sansPosition = 0, indisponibles = 0;
+  function lieu_(r) {
+    const arr = geo.arrs[r.ArrondissementId] || null, vil = geo.vils[r.VillageId] || null;
+    const com = geo.communes[r.CommuneId] || (arr ? geo.communes[arr.CommuneId] : null) || null;
+    return { village: vil ? vil.Nom : (r.VillageNom || ''), arrondissement: arr ? arr.Nom : '', commune: com ? com.Nom : (arr ? arr.CommuneNom : '') };
+  }
+  function ajoute_(kind, r, cle, label, detail, valide, statut) {
+    const la = coordGps_(r.GPSLat), lo = coordGps_(r.GPSLon);
+    if (la === null || lo === null || Math.abs(la) > 90 || Math.abs(lo) > 180) { sansPosition++; if (r.GPSSource === 'Indisponible') indisponibles++; return; }
+    const lx = lieu_(r), pr = coordGps_(r.GPSPrecision);
+    points.push({
+      id: r.ID, kind: kind, cle: cle, label: label, detail: detail, lat: la, lon: lo, precision: pr === null ? '' : Math.round(pr),
+      date: dateIso_(r.DateNotification) || dateIso_(r.DateSaisie), annee: r.Annee, semaine: r.SemaineEpi, statut: statut, valide: valide,
+      village: lx.village, arrondissement: lx.arrondissement, commune: lx.commune, notificateur: r.NotificateurNom || '',
+      touches: kind === 'DECES' ? 0 : nombre_(r.PersonnesTouchees), morts: kind === 'DECES' ? 1 : nombre_(r.PersonnesMortes),
+      animaux: kind === 'DECES' ? 0 : nombre_(r.AnimauxMalades) + nombre_(r.AnimauxMorts)
+    });
+  }
+  listScoped_(SHEETS.ALERTES, actor).forEach(a => {
+    const inv = a.InvestigationId ? invs[a.InvestigationId] : null;
+    if (inv && String(inv.EvenementAvere || '') === 'Non') return;
+    const m = /^(\d+)\./.exec(String(a.TypeAlerte || '')), num = m ? Number(m[1]) : 20;
+    const cle = 'A' + (num < 10 ? '0' : '') + num, valide = a.Statut === 'Investigué';
+    ajoute_('ALERTE', a, cle, String(a.TypeAlerte || '20. Autre événement inhabituel').replace(/^\d+\.\s*/, ''), num === 20 ? String(a.AutrePreciser || '') : '', valide, valide ? 'Validée par l\'ASCQ' : 'À investiguer');
+  });
+  listScoped_(SHEETS.DECES, actor).forEach(d => {
+    if (d.Statut === 'Non confirmé') return;
+    const inv = d.InvestigationId ? invs[d.InvestigationId] : null;
+    if (d.Statut === 'Investigué' && inv && String(inv.EvenementAvere || '') === 'Non') return;
+    const t = String(d.TypeDeces == null ? '' : d.TypeDeces).trim(), cle = 'D' + (/^[1-5]$/.test(t) ? t : '5'), valide = d.Statut === 'Confirmé' || d.Statut === 'Investigué';
+    ajoute_('DECES', d, cle, TYPES_DECES_[/^[1-5]$/.test(t) ? t : 5], '', valide, valide ? 'Confirmé' : 'À confirmer');
+  });
+  points.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return { ok: true, points: points.slice(0, 3000), tronque: points.length > 3000, sansPosition: sansPosition, indisponibles: indisponibles };
 }
 
 // ============================================================

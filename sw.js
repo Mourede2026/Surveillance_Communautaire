@@ -10,7 +10,7 @@
  * Pour publier une nouvelle version de l'interface, il suffit de remplacer les fichiers : le service worker
  * récupère automatiquement les nouveaux fichiers. Incrémenter VERSION force un renouvellement complet du cache.
  */
-const VERSION = 'sivec-v6';
+const VERSION = 'sivec-v7';
 const CACHE = VERSION + '-shell';
 const DELAI_RESEAU_MS = 4000;
 const A_METTRE_EN_CACHE = [
@@ -40,6 +40,7 @@ const A_METTRE_EN_CACHE = [
   "assets/briefing.js",
   "assets/bulk-import.js",
   "assets/calendrier-pdf.js",
+  "assets/carte-cas.js",
   "assets/collecte.js",
   "assets/conditions.js",
   "assets/couverture.js",
@@ -52,6 +53,7 @@ const A_METTRE_EN_CACHE = [
   "assets/fiche-notification.js",
   "assets/forms.js",
   "assets/geo-benin-data.js",
+  "assets/geoloc.js",
   "assets/geo-utils.js",
   "assets/guide-data.js",
   "assets/guide.js",
@@ -76,6 +78,13 @@ const A_METTRE_EN_CACHE = [
   "assets/taches.js",
   "assets/tendances.js",
   "assets/user-admin.js",
+  "assets/vendor/leaflet/leaflet.css",
+  "assets/vendor/leaflet/leaflet.js",
+  "assets/vendor/leaflet/images/layers-2x.png",
+  "assets/vendor/leaflet/images/layers.png",
+  "assets/vendor/leaflet/images/marker-icon-2x.png",
+  "assets/vendor/leaflet/images/marker-icon.png",
+  "assets/vendor/leaflet/images/marker-shadow.png",
   "assets/icons/apple-touch-icon.png",
   "assets/icons/favicon-16.png",
   "assets/icons/favicon-32.png",

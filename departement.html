@@ -62,6 +62,11 @@
           <div class="stat-card"><div class="n" id="statNotif">–</div><div class="l">Notifications non lues</div></div>
         </div>
   <div class="card" style="margin-top:18px">
+    <h2>🗺️ Carte des cas notifiés</h2>
+    <p class="petit">Chaque alerte et chaque décès apparaît à la position GPS prise par le relais au moment de la notification. Un type d'événement = une forme et une couleur ; touchez la légende pour masquer ou afficher un type, touchez un point pour voir le détail.</p>
+    <div id="carteCas"></div>
+  </div>
+  <div class="card" style="margin-top:18px">
     <h2>📅 Calendrier épidémiologique</h2>
     <p class="petit">Calendrier de l'année défini par l'administrateur national : téléchargez-le au format PDF.</p>
     <div id="calendrierPdf"></div>
@@ -197,6 +202,7 @@
 <script src="assets/calendrier-pdf.js"></script>
 <script src="assets/export-excel.js"></script>
 <script src="assets/alertes-validees.js"></script>
+<script src="assets/carte-cas.js"></script>
 <script src="assets/tendances.js"></script>
 <script src="assets/formules.js"></script>
 <script src="assets/conditions.js"></script>
@@ -405,7 +411,7 @@ loadDashboard();
 loadWeekPill();
 </script>
 <script>majBadgeActivites_('navActivites');</script>
-<script>renderTendances('tendancesZone'); renderAlertesValidees('alertesValidees');</script>
+<script>renderTendances('tendancesZone'); renderAlertesValidees('alertesValidees'); renderCarteCas('carteCas');</script>
 <script src="assets/alerte-sonore.js"></script>
 <script>demarrerAlerteSonore();</script>
 <script src="assets/pwa-register.js"></script>

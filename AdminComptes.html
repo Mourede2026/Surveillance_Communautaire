@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration - Comptes utilisateurs</title>
+<style>
+ :root{--brand:#0f4c81}
+ *{box-sizing:border-box}
+ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f8;margin:0;color:#1f2937}
+ header{background:var(--brand);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+ header h1{margin:0;font-size:1.05rem}
+ header nav a,header nav button{color:#cfe3f7;text-decoration:none;font-size:.85rem;margin-left:12px;background:none;border:0;cursor:pointer;font-family:inherit;padding:0}
+ main{max-width:960px;margin:0 auto;padding:16px}
+ .box{background:#fff;border-radius:14px;padding:18px;margin:0 0 14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+ #login{max-width:360px;margin:40px auto}
+ h2{font-size:1rem;color:var(--brand);margin:20px 0 4px} h3{font-size:.95rem;margin:0}
+ .hint{color:#6b7280;font-size:.82rem;margin:0 0 10px}
+ input,button,select{padding:11px 12px;border-radius:10px;font-size:1rem;font-family:inherit}
+ input{width:100%;border:1px solid #dfe4ea;margin-top:6px}
+ select{border:1px solid #dfe4ea;background:#fff;width:100%;margin-top:6px}
+ button.pri{border:0;background:var(--brand);color:#fff;font-weight:600;cursor:pointer}
+ button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand);cursor:pointer;font-size:.85rem;padding:8px 12px}
+ button.dng{background:#fff;color:#c0392b;border:1px solid #c0392b;cursor:pointer;font-size:.85rem;padding:8px 12px}
+ button:disabled{opacity:.45;cursor:not-allowed}
+ label{font-size:.78rem;color:#6b7280;display:block;margin-top:8px}
+ .grid{display:grid;gap:12px}
+ @media (min-width:700px){.grid{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}}
+ .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+ .badge{font-size:.72rem;padding:2px 8px;border-radius:999px;background:#eef3f8;color:var(--brand);margin-left:6px;white-space:nowrap}
+ .badge.off{background:#fdecea;color:#c0392b}.badge.ok{background:#e6f6ee;color:#1a7f4b}.badge.warn{background:#fff4e0;color:#b26a00}
+ .meta{color:#6b7280;font-size:.8rem;margin:4px 0 0;word-break:break-word}
+ #err{color:#c0392b;text-align:center;min-height:1.2em;font-size:.9rem}
+ #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:999px;font-size:.85rem;display:none;z-index:9999}
+ .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+ .chip{border:1px solid #cfd8e3;background:#fff;color:#374151;border-radius:999px;padding:6px 12px;font-size:.82rem;cursor:pointer}
+ .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+ .acc.off{opacity:.72;background:#fafafa}
+ .acc h3{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+ .cred{background:#eef7f0;border:1px solid #b7dfc4}
+ .cred pre{margin:8px 0;white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem;background:#fff;border-radius:8px;padding:10px}
+ .pw{display:flex;gap:6px}.pw input{margin-top:6px}.pw button{margin-top:6px;white-space:nowrap}
+ details summary{cursor:pointer;color:var(--brand);font-size:.9rem}
+ .hide{display:none}
+ .ck{display:flex;align-items:flex-start;gap:8px;font-size:.92rem;color:#1f2937;margin:7px 0;cursor:pointer}
+ .ck input{width:auto;margin:3px 0 0;flex:none}
+ .ck.sub{margin-left:26px;font-size:.88rem}
+ .dg{border:1px solid #dfe4ea;border-radius:12px;padding:12px 14px;background:#fafcfe}
+ .dg h4{margin:0 0 4px;font-size:.92rem;color:var(--brand)}
+ .dg .note{color:#6b7280;font-size:.78rem;margin:6px 0 0}
+ .qrm{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px}
+ .qrm .in{background:#fff;border-radius:16px;padding:20px;max-width:380px;width:100%;max-height:94vh;overflow:auto;text-align:center}
+ .qrm .in h3{margin-bottom:2px}.qrm #qrBox{display:flex;justify-content:center;margin:14px 0;min-height:240px;align-items:center}
+ .qrm .warn{background:#fff4e0;color:#8a5200;border-radius:10px;padding:8px 10px;font-size:.78rem;text-align:left;margin-top:8px}
+ .qrm .row{justify-content:center}
+ .acts{display:grid;gap:2px;max-height:240px;overflow:auto;border:1px solid #dfe4ea;border-radius:12px;padding:6px 12px;background:#fff}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f4c81"><link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+</head><body>
+<header>
+ <h1>👥 Comptes utilisateurs</h1>
+ <nav><a href="index.html">Accueil</a><a href="AdminQR.html">⚙️ Administration</a><a href="AdminSuivi.html">📈 Suivi</a><a href="AdminDashboard.html">📊 Tableau de bord</a><button id="logout" style="display:none" onclick="location.reload()">Déconnexion</button></nav>
+</header>
+<main>
+ <div class="box" id="login">
+  <h3>Connexion administrateur</h3>
+  <input id="u" placeholder="Identifiant" autocomplete="username" autocapitalize="none">
+  <input id="p" type="password" placeholder="Mot de passe" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+  <button class="pri" style="width:100%;margin-top:12px" onclick="login()">Se connecter</button>
+ </div>
+ <div id="err"></div>
+ <div id="panel" style="display:none">
+  <p class="hint">Tous les comptes de la plateforme : administrateurs, superviseurs, comptables et gestionnaires (département, zone sanitaire, commune, hôpital). Créez un compte, modifiez son niveau ou sa portée, réinitialisez son mot de passe, désactivez-le ou supprimez-le. Les mots de passe ne sont jamais affichés dans cette liste.</p>
+
+  <div id="credBox" class="box cred hide"></div>
+
+  <h2>📋 Comptes existants <span id="count" class="badge"></span></h2>
+  <div class="chips" id="chips"></div>
+  <div class="grid" style="grid-template-columns:1fr">
+   <input id="q" placeholder="🔍 Rechercher (identifiant, nom, zone, commune…)" oninput="draw()">
+  </div>
+  <div class="grid" id="list" style="margin-top:12px"></div>
+
+  <h2 id="formTitleH">➕ Créer un compte</h2>
+  <div class="box" id="formBox">
+   <h3 id="formTitle">Nouveau compte</h3>
+   <div class="grid">
+    <div><label>Niveau du compte</label><select id="f-level" onchange="levelChange()"></select><p class="meta" id="f-levelHint"></p></div>
+    <div><label>Titre / fonction (facultatif)</label><input id="f-titre" placeholder="Ex. Coordonnateur zone sanitaire, Comptable, Superviseur" maxlength="60"></div>
+    <div><label>Nom affiché (facultatif)</label><input id="f-label" placeholder="Ex. Dr Koffi — Gestionnaire ZS DAA" maxlength="60"></div>
+    <div><label>Identifiant de connexion</label><input id="f-user" placeholder="3 à 30 caractères, sans espace" autocapitalize="none" autocomplete="off"></div>
+    <div id="f-pwWrap"><label>Mot de passe (8 caractères minimum)</label>
+     <div class="pw"><input id="f-pw" type="text" autocomplete="new-password" placeholder="Mot de passe"><button class="alt" type="button" onclick="$('f-pw').value=genPw()">🎲 Générer</button></div></div>
+   </div>
+   <div class="grid g3" id="f-scope">
+    <div id="w-dep"><label id="l-dep">Département</label><input id="f-dep" list="dl-dep" placeholder="Ex. Zou"></div>
+    <div id="w-zone"><label id="l-zone">Zone sanitaire</label><input id="f-zone" list="dl-zone" placeholder="Ex. Djidja-Abomey-Agbangnizoun"></div>
+    <div id="w-com"><label id="l-com">Commune</label><input id="f-com" list="dl-com" placeholder="Ex. Abomey"></div>
+   </div>
+   <datalist id="dl-dep"></datalist><datalist id="dl-zone"></datalist><datalist id="dl-com"></datalist>
+   <div id="f-droits" class="hide">
+    <div id="d-tasks"><h3 style="margin-top:16px">🧩 Tâches confiées</h3>
+    <p class="hint" style="margin-top:4px">Choisissez un modèle de départ, puis cochez exactement ce que cette personne peut voir et faire. Tout ce qui n'est pas coché lui est refusé par le serveur. <b id="d-conv" class="hide">Dès qu'une tâche est cochée, le compte est enregistré comme « Responsable » (portée géographique conservée).</b></p>
+    <div class="chips" id="d-presets"></div>
+    <div class="grid" id="d-groups"></div>
+    </div>
+    <h3 style="margin-top:16px">📌 Activités assignées</h3>
+    <p class="hint" style="margin-top:4px"><b>Obligatoire.</b> Ce compte ne verra que les données des activités cochées (tableau de bord, suivi, comptabilité, carte, factures). Tout le reste lui est refusé par le serveur. Seul l'administrateur principal voit toutes les activités.</p>
+    <label class="ck"><input type="checkbox" id="d-all" onchange="actsToggle()"> <span><b>Toutes les activités</b> (y compris celles créées plus tard)</span></label>
+    <div class="acts" id="d-acts"></div>
+   </div>
+   <div class="row"><button class="pri" id="f-save" onclick="saveForm()">Créer le compte</button><button class="alt hide" id="f-cancel" onclick="resetForm()">Annuler la modification</button></div>
+  </div>
+
+  <h2>🔑 Mon mot de passe</h2>
+  <div class="box"><details><summary>Changer le mot de passe de mon compte administrateur</summary>
+   <label>Mot de passe actuel</label><input id="m-old" type="password" autocomplete="current-password">
+   <label>Nouveau mot de passe (8 caractères minimum)</label><input id="m-new" type="password" autocomplete="new-password">
+   <div class="row"><button class="pri" onclick="changeMine()">Enregistrer</button></div>
+  </details></div>
+ </div>
+</main>
+<div id="toast"></div>
+<script src="config.js"></script><script src="sidebar.js"></script>
+<script>
+ var tok='', accts=[], me='', meta={departements:[],zones:[],communes:[],hopitaux:[]}, flt='all', editing='';
+ function $(i){return document.getElementById(i);}
+ function err(t){$('err').textContent=t||'';}
+ function toast(t){var x=$('toast');x.textContent=t;x.style.display='block';setTimeout(function(){x.style.display='none';},2400);}
+ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+ function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+
+ /* ---------- Niveaux ---------- */
+ var LEVELS=[
+  {k:'admin',t:'Administrateur',h:"Accès complet : comptes, codes d'accès, activités, rapports, comptabilité (lecture)."},
+  {k:'national',t:'National',h:'Tableau de bord : toutes les données, sans restriction géographique.'},
+  {k:'superviseur',t:'Superviseur (tableau de bord complet)',h:'Tableau de bord : toutes les données, et suivi de la collecte.'},
+  {k:'superviseur_act',t:"Superviseur d'activité",h:"Voit uniquement le suivi des activités qui lui sont affectées (affectation dans la page Suivi)."},
+  {k:'responsable',t:'Responsable (droits personnalisés)',h:"Vous cochez ce que la personne peut voir et faire, et les activités qui lui sont confiées. Portée géographique facultative pour le tableau de bord."},
+  {k:'comptable',t:'Comptable',h:'Accès à la comptabilité : consulte et enregistre les paiements des enquêteurs.'},
+  {k:'departement',t:'Gestionnaire — département',h:'Tableau de bord limité à son département.'},
+  {k:'zone',t:'Gestionnaire — zone sanitaire',h:'Tableau de bord limité à sa zone sanitaire (hôpitaux de la zone compris).'},
+  {k:'commune',t:'Gestionnaire — commune',h:'Tableau de bord limité à sa commune (centres de santé).'},
+  {k:'hopital',t:'Gestionnaire — hôpital',h:"Tableau de bord limité à son hôpital (nom tel qu'il apparaît dans le formulaire hôpital)."}
+ ];
+ var LVT={}; LEVELS.forEach(function(l){LVT[l.k]=l;});
+ function lvName(k){return LVT[k]?LVT[k].t:(k||'(sans niveau)');}
+ function scopeOf(a){
+  if(a.level==='departement')return a.departement;
+  if(a.level==='zone')return a.zone;
+  if(a.level==='commune')return [a.departement,a.zone,a.commune].filter(Boolean).join(' · ');
+  if(a.level==='hopital')return a.commune;
+  if(a.level==='responsable')return [a.departement,a.zone,a.commune].filter(Boolean).join(' · ');
+  return '';
+ }
+ function loginLink(a){
+  var dm=(a.droits&&a.droits.mods)||[];
+  var f=a.level==='admin'?'AdminQR.html':a.level==='superviseur_act'?'AdminSuivi.html':a.level==='comptable'?'Compta.html':a.level==='responsable'?(dm.indexOf('suivi')>-1?'AdminSuivi.html':dm.indexOf('compta_view')>-1?'Compta.html':dm.indexOf('accueil')>-1&&!dm.some(function(m){return m.indexOf('dash_')===0;})?'AdminAccueil.html':'AdminDashboard.html'):'AdminDashboard.html';
+  return new URL(f,location.href).href+'?u='+encodeURIComponent(a.username);
+ }
+
+ /* ---------- Connexion ---------- */
+ function api(action,data,pw){data=data||{};data.token=tok;return callApi(action,data,pw).then(function(r){if(!r||!r.ok){throw new Error(r&&r.error||'Erreur');}return r;});}
+ function login(){
+  err('Connexion…');
+  callApi('accountLogin',{username:$('u').value.trim()},$('p').value).then(function(r){
+   if(!r||!r.ok){err(r&&r.error||'Échec de connexion');return;}
+   if(r.account.level!=='admin'){err('Réservé au compte administrateur.');return;}
+   AdmSession.save(r);onLogged(r);
+  }).catch(function(e){err(e.message||'Erreur de connexion.');});
+ }
+ function onLogged(r){tok=r.token;err('');$('login').style.display='none';$('panel').style.display='block';$('logout').style.display='inline';initForm();load();}
+ window.addEventListener('load',function(){var s=AdmSession.restore(['admin']);if(s)onLogged(s);});
+
+ /* ---------- Liste ---------- */
+ function load(){
+  api('listAccounts').then(function(r){
+   accts=r.accounts||[];me=String(r.me||'').toLowerCase();
+   meta={departements:r.departements||[],zones:r.zones||[],communes:r.communes||[],hopitaux:r.hopitaux||[]};
+   fillLists();drawChips();draw();
+  }).catch(function(e){err(e.message);});
+ }
+ function fillLists(){
+  function opts(a){return a.map(function(x){return '<option value="'+esc(x)+'">';}).join('');}
+  $('dl-dep').innerHTML=opts(meta.departements);$('dl-zone').innerHTML=opts(meta.zones);
+  $('dl-com').innerHTML=opts($('f-level').value==='hopital'?meta.hopitaux:meta.communes);
+ }
+ function count(k){return accts.filter(function(a){return k==='all'||(k==='off'?!a.active:a.level===k);}).length;}
+ function drawChips(){
+  var h='<button class="chip'+(flt==='all'?' on':'')+'" data-f="all">Tous ('+count('all')+')</button>';
+  LEVELS.forEach(function(l){var n=count(l.k);if(n)h+='<button class="chip'+(flt===l.k?' on':'')+'" data-f="'+l.k+'">'+esc(l.t.replace('Gestionnaire — ','Gest. '))+' ('+n+')</button>';});
+  var known={};LEVELS.forEach(function(l){known[l.k]=1;});
+  var other=accts.filter(function(a){return !known[a.level];}).length;
+  if(other)h+='<button class="chip'+(flt==='other'?' on':'')+'" data-f="other">Niveau inconnu ('+other+')</button>';
+  var off=count('off');if(off)h+='<button class="chip'+(flt==='off'?' on':'')+'" data-f="off">Désactivés ('+off+')</button>';
+  $('chips').innerHTML=h;
+ }
+ document.addEventListener('click',function(ev){var c=ev.target.closest('button.chip');if(!c)return;flt=c.dataset.f;drawChips();draw();});
+ var shown=[];
+ function draw(){
+  var q=norm($('q').value),known={};LEVELS.forEach(function(l){known[l.k]=1;});
+  shown=accts.filter(function(a){
+   if(flt==='off'&&a.active)return false;
+   if(flt==='other'&&known[a.level])return false;
+   if(flt!=='all'&&flt!=='off'&&flt!=='other'&&a.level!==flt)return false;
+   if(!q)return true;
+   return norm([a.username,a.label,lvName(a.level),a.departement,a.zone,a.commune].join(' ')).indexOf(q)>-1;
+  });
+  $('count').textContent=shown.length+' / '+accts.length;
+  var box=$('list');
+  if(!shown.length){box.innerHTML='<p class="hint">Aucun compte ne correspond.</p>';return;}
+  box.innerHTML=shown.map(function(a,i){
+   var self=a.username.toLowerCase()===me, sc=scopeOf(a), d=a.lastModified?new Date(a.lastModified):null;
+   return '<div class="box acc'+(a.active?'':' off')+'" style="margin:0"><h3>'+esc(a.label||a.username)+
+    '<span class="badge'+(LVT[a.level]?'':' warn')+'">'+esc(lvName(a.level))+'</span>'+(a.titre?'<span class="badge ok">'+esc(a.titre)+'</span>':'')+
+    (a.active?'':'<span class="badge off">Désactivé</span>')+(self?'<span class="badge ok">Vous</span>':'')+
+    (a.hasPassword?'':'<span class="badge warn">Sans mot de passe</span>')+'</h3>'+
+    '<p class="meta">Identifiant : <b>'+esc(a.username)+'</b>'+(sc?' · '+esc(sc):'')+'</p>'+
+    (a.level!=='admin'?'<p class="meta">'+(a.level==='responsable'?'🧩 ':'📌 ')+esc(a.level==='responsable'?droitsSummary(a.droits):actsSummary(a.droits))+'</p>':'')+
+    (d&&!isNaN(d)?'<p class="meta">Dernière modification : '+esc(d.toLocaleDateString('fr-FR'))+'</p>':'')+
+    '<div class="row"><button class="alt" data-a="edit" data-i="'+i+'">✏️ Modifier</button>'+
+    '<button class="alt" data-a="pw" data-i="'+i+'"'+(self?' disabled title="Utilisez « Mon mot de passe » en bas de page"':'')+'>🔑 Mot de passe</button>'+
+    '<button class="alt" data-a="link" data-i="'+i+'">🔗 Lien</button>'+
+    (a.level==='admin'?'':'<button class="alt" data-a="qr" data-i="'+i+'">🔳 QR</button>')+
+    '<button class="alt" data-a="act" data-i="'+i+'"'+(self&&a.active?' disabled':'')+'>'+(a.active?'⏸ Désactiver':'▶️ Activer')+'</button>'+
+    '<button class="dng" data-a="del" data-i="'+i+'"'+(self?' disabled':'')+'>🗑 Supprimer</button></div></div>';
+  }).join('');
+ }
+ document.addEventListener('click',function(ev){
+  var b=ev.target.closest('button[data-a]');if(!b||b.disabled)return;
+  var a=shown[+b.dataset.i],k=b.dataset.a;if(!a)return;
+  if(k==='edit')startEdit(a);
+  else if(k==='pw')resetPw(a);
+  else if(k==='link')copyText(loginLink(a),'Lien copié');
+  else if(k==='qr')openQr(a);
+  else if(k==='act'){
+   if(a.active&&!confirm('Désactiver le compte « '+a.username+' » ? Il ne pourra plus se connecter.'))return;
+   api('setAccountActive',{username:a.username,active:!a.active}).then(function(){toast(a.active?'Compte désactivé':'Compte activé');load();}).catch(function(e){err(e.message);toast(e.message);});
+  }
+  else if(k==='del'){
+   if(!confirm('Supprimer définitivement le compte « '+a.username+' » ?\nCette action est irréversible.'))return;
+   api('deleteAccount',{username:a.username}).then(function(){toast('Compte supprimé');if(editing===a.username)resetForm();load();}).catch(function(e){err(e.message);toast(e.message);});
+  }
+ });
+ function copyText(t,msg){
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast(msg||'Copié');},function(){prompt('Copiez :',t);});
+  else prompt('Copiez :',t);
+ }
+ function genPw(){
+  var cs='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',n=10,o='',r=new Uint32Array(n);
+  (window.crypto||window.msCrypto).getRandomValues(r);
+  for(var i=0;i<n;i++)o+=cs[r[i]%cs.length];
+  return o;
+ }
+
+ /* ---------- Mot de passe d'un compte ---------- */
+ function resetPw(a){
+  var pw=prompt('Nouveau mot de passe pour « '+a.username+' » (8 caractères minimum).\nUn mot de passe est proposé : validez-le ou remplacez-le.',genPw());
+  if(pw===null)return; pw=pw.trim();
+  if(pw.length<8){err('Le mot de passe doit contenir au moins 8 caractères.');return;}
+  api('setAccountPassword',{username:a.username},pw).then(function(){err('');showCred(a,pw,'Mot de passe modifié');load();}).catch(function(e){err(e.message);});
+ }
+ function showCred(a,pw,title){
+  var link=loginLink(a),txt='Plateforme Satisfaction\nAccès : '+link+'\nIdentifiant : '+a.username+'\nMot de passe : '+pw;
+  var b=$('credBox');b.classList.remove('hide');
+  b.innerHTML='<h3>✅ '+esc(title)+' — '+esc(a.label||a.username)+'</h3><p class="hint" style="margin-top:6px">Notez ou transmettez ces informations maintenant : le mot de passe ne sera plus affiché dans cette page.</p><pre>'+esc(txt)+'</pre>'+
+   '<div class="row"><button class="alt" id="cr-copy">📋 Copier le message</button><button class="alt" id="cr-share">📤 Partager</button><button class="alt" id="cr-close">Fermer</button></div>';
+  $('cr-copy').onclick=function(){copyText(txt,'Message copié');};
+  $('cr-share').onclick=function(){if(navigator.share)navigator.share({title:'Accès Satisfaction',text:txt}).catch(function(){});else copyText(txt,'Message copié');};
+  $('cr-close').onclick=function(){b.classList.add('hide');b.innerHTML='';};
+  b.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+
+ /* ---------- Formulaire création / modification ---------- */
+ function initForm(){
+  $('f-level').innerHTML=LEVELS.map(function(l){return '<option value="'+l.k+'">'+esc(l.t)+'</option>';}).join('');
+  $('f-level').value='comptable';renderDroits();loadActs();levelChange();
+ }
+ function levelChange(){
+  var l=$('f-level').value;
+  $('f-levelHint').textContent=LVT[l]?LVT[l].h:'';
+  $('w-dep').classList.toggle('hide',['departement','zone','commune','responsable'].indexOf(l)<0);
+  $('w-zone').classList.toggle('hide',['zone','commune','responsable'].indexOf(l)<0);
+  $('w-com').classList.toggle('hide',['commune','hopital','responsable'].indexOf(l)<0);
+  var showD=l!=='admin';
+  $('f-droits').classList.toggle('hide',!showD);
+  $('d-tasks').classList.toggle('hide',l==='hopital');
+  $('d-conv').classList.toggle('hide',l==='responsable');
+  $('l-zone').textContent=l==='responsable'?'Zone sanitaire (facultatif)':'Zone sanitaire';
+  $('l-com').textContent=l==='hopital'?"Nom de l'hôpital":l==='responsable'?'Commune (facultatif)':'Commune';
+  $('f-com').placeholder=l==='hopital'?'Ex. HZ Kandi':'Ex. Abomey';
+  $('l-dep').textContent=l==='departement'?'Département':l==='responsable'?'Département (facultatif)':'Département (recommandé)';
+  fillLists();
+ }
+ function startEdit(a){
+  editing=a.username;
+  $('formTitleH').textContent='✏️ Modifier un compte';$('formTitle').textContent='Compte « '+a.username+' »';
+  $('f-level').value=LVT[a.level]?a.level:'comptable';levelChange();
+  $('f-label').value=a.label||'';$('f-titre').value=a.titre||'';$('f-user').value=a.username;$('f-user').disabled=true;
+  $('f-dep').value=a.departement||'';$('f-zone').value=a.zone||'';$('f-com').value=a.commune||'';
+  setDroits(a.level==='admin'?null:a.droits);
+  $('f-pwWrap').classList.add('hide');$('f-save').textContent='Enregistrer les modifications';$('f-cancel').classList.remove('hide');
+  $('formBox').scrollIntoView({behavior:'smooth',block:'center'});
+ }
+ function resetForm(){
+  editing='';$('formTitleH').textContent='➕ Créer un compte';$('formTitle').textContent='Nouveau compte';
+  ['f-label','f-titre','f-user','f-pw','f-dep','f-zone','f-com'].forEach(function(i){$(i).value='';});
+  $('f-user').disabled=false;$('f-pwWrap').classList.remove('hide');$('f-save').textContent='Créer le compte';$('f-cancel').classList.add('hide');
+  setDroits(null);
+  $('f-level').value='comptable';levelChange();
+ }
+ function saveForm(){
+  var l=$('f-level').value,f={level:l,label:$('f-label').value.trim(),titre:$('f-titre').value.trim(),
+   departement:$('w-dep').classList.contains('hide')?'':$('f-dep').value.trim(),
+   zone:$('w-zone').classList.contains('hide')?'':$('f-zone').value.trim(),
+   commune:$('w-com').classList.contains('hide')?'':$('f-com').value.trim()};
+  err('');
+  if(!$('f-droits').classList.contains('hide')&&l!=='responsable'&&l!=='hopital'&&getDroits().mods.length){l='responsable';f.level=l;}
+  if(l!=='admin'){
+   f.droits=getDroits();if(l==='hopital')f.droits.mods=[];
+   if(!f.droits.acts.length){err('Assignez au moins une activité à ce compte (ou « Toutes les activités »).');return;}
+  }
+  if(l==='responsable'){
+   if(!f.droits.mods.length){err('Cochez au moins un droit pour ce responsable.');return;}
+   var needAct=f.droits.mods.some(function(m){return /^(suivi|rej|sat|conf|eff|compta_)/.test(m);});
+   if(needAct&&!f.droits.acts.length){err('Choisissez au moins une activité confiée (ou « Toutes les activités »).');return;}
+  }
+  if(editing){
+   var a=accts.filter(function(x){return x.username===editing;})[0];
+   if(a&&a.level==='admin'&&l!=='admin'&&!confirm('Retirer le niveau administrateur à « '+editing+' » ?'))return;
+   api('updateAccount',{username:editing,fields:f}).then(function(){toast('Compte modifié');resetForm();load();}).catch(function(e){err(e.message);toast(e.message);});
+   return;
+  }
+  f.username=$('f-user').value.trim();var pw=$('f-pw').value.trim();
+  if(!f.username){err("Saisissez l'identifiant de connexion.");return;}
+  if(pw.length<8){err('Le mot de passe doit contenir au moins 8 caractères (bouton « Générer » possible).');return;}
+  if(l==='admin'&&!confirm('Créer un compte ADMINISTRATEUR (accès complet) ?'))return;
+  api('createAccount',{fields:f},pw).then(function(r){
+   showCred(r.account,pw,'Compte créé');resetForm();load();
+   if(r.account.level!=='admin')openQr(r.account);
+  }).catch(function(e){err(e.message);toast(e.message);});
+ }
+
+ /* ---------- Responsabilités : droits à cocher ---------- */
+ var DGROUPS=[
+  {t:'📈 Suivi de la collecte',items:[['suivi','Voir l\'avancement (enquêteurs, objectifs, courbes)'],['rej','Rejets et téléphones',1],['sat','Satisfaction de l\'activité',1],['conf','Configuration : objectifs, montants, validation',1],['eff','Saisir l\'effectif du personnel attendu (zone sanitaire ou hôpital, selon l\'activité) : le suivi du personnel se met à jour aussitôt',1]]},
+  {t:'💳 Comptabilité',items:[['compta_view','Consulter les paiements des enquêteurs'],['compta_pay','Enregistrer les paiements',1]]},
+  {t:'📊 Tableau de bord · zones sanitaires',items:[['dash_global','Vue globale et par commune'],['dash_usagers','Usagers · zone sanitaire'],['dash_personnels','Personnel · zone sanitaire'],['dash_cogecs','Communauté · zone sanitaire (COGECS)']],note:'Le tableau de bord se limite par zone géographique (champs ci-dessus ; vides = toutes les données), pas par activité.'},
+  {t:'🏥 Tableau de bord · hôpitaux',items:[['dash_h_usagers','Usagers · hôpital'],['dash_h_personnel','Personnel · hôpital'],['dash_h_comm','Communauté · hôpital'],['dash_h_compare','Comparer les hôpitaux']]},
+  {t:'🗺️ Tableau de bord · transversal',items:[['dash_carte','Carte des positions'],['dash_trend','Évolution par période']]},
+  {t:'🖼️ Gestion de la plateforme',items:[['accueil',"Gérer la page d'accueil (textes, logo, images, documents)"]],note:"Les comptes, les codes d'accès, les rapports et les attestations restent réservés à l'administrateur."}
+ ];
+ var DLBL={};DGROUPS.forEach(function(g){g.items.forEach(function(i){DLBL[i[0]]=i[1];});});
+ var DPRE=[
+  {t:'Superviseur d\'activité',m:['suivi','rej','sat','conf','eff']},
+  {t:'Observateur (lecture)',m:['suivi','sat']},
+  {t:'Comptable',m:['compta_view','compta_pay']},
+  {t:'Analyste · zones sanitaires',m:['dash_global','dash_usagers','dash_personnels','dash_cogecs','dash_carte','dash_trend']},
+  {t:'Analyste · hôpitaux',m:['dash_h_usagers','dash_h_personnel','dash_h_comm','dash_h_compare','dash_trend']},
+  {t:'Analyste · tout le tableau de bord',m:['dash_global','dash_usagers','dash_personnels','dash_cogecs','dash_h_usagers','dash_h_personnel','dash_h_comm','dash_h_compare','dash_carte','dash_trend']},
+  {t:'Tout décocher',m:[]}
+ ];
+ var actsList=[];
+ function renderDroits(){
+  $('d-presets').innerHTML=DPRE.map(function(p,i){return '<button type="button" class="alt" data-pre="'+i+'">'+esc(p.t)+'</button>';}).join('');
+  $('d-groups').innerHTML=DGROUPS.map(function(g){
+   return '<div class="dg"><h4>'+esc(g.t)+'</h4>'+g.items.map(function(i){return '<label class="ck'+(i[2]?' sub':'')+'"><input type="checkbox" data-d="'+i[0]+'" data-sub="'+(i[2]?1:'')+'" data-grp="'+esc(g.items[0][0])+'"> <span>'+esc(i[1])+'</span></label>';}).join('')+(g.note?'<p class="note">'+esc(g.note)+'</p>':'')+'</div>';
+  }).join('');
+ }
+ function loadActs(){
+  api('listActivities').then(function(r){actsList=r.activities||[];drawActs();if(accts.length)draw();}).catch(function(e){err(e.message);});
+ }
+ function drawActs(sel){
+  var keep=sel||getDroits().acts;
+  $('d-acts').innerHTML=actsList.length?actsList.map(function(a){
+   var per=(a.debut||a.fin)?' <small style="color:#6b7280">('+esc(a.debut||'')+(a.fin?' → '+esc(a.fin):'')+')</small>':'';
+   return '<label class="ck"><input type="checkbox" data-act="'+esc(a.id)+'"'+(keep.indexOf(a.id)>-1?' checked':'')+'> <span>'+esc(a.name)+per+(a.active===false?' <span class="badge off">inactive</span>':'')+'</span></label>';
+  }).join(''):'<p class="hint" style="margin:8px 0">Aucune activité pour le moment : créez-en une dans Administration.</p>';
+  actsToggle();
+ }
+ function actsToggle(){
+  var all=$('d-all').checked;
+  document.querySelectorAll('#d-acts input').forEach(function(c){c.disabled=all;});
+  $('d-acts').style.opacity=all?.5:1;
+ }
+ document.addEventListener('change',function(ev){
+  var c=ev.target;if(!c||!c.dataset||!c.dataset.d)return;
+  if(c.dataset.sub&&c.checked){var p=document.querySelector('[data-d="'+c.dataset.grp+'"]');if(p)p.checked=true;}
+  if(!c.dataset.sub&&!c.checked&&c.dataset.grp===c.dataset.d){document.querySelectorAll('[data-grp="'+c.dataset.d+'"][data-sub="1"]').forEach(function(x){x.checked=false;});}
+ });
+ document.addEventListener('click',function(ev){
+  var b=ev.target.closest('button[data-pre]');if(!b)return;
+  var p=DPRE[+b.dataset.pre];
+  document.querySelectorAll('#d-groups input[data-d]').forEach(function(c){c.checked=p.m.indexOf(c.dataset.d)>-1;});
+ });
+ function getDroits(){
+  var mods=[],acts=[];
+  document.querySelectorAll('#d-groups input[data-d]:checked').forEach(function(c){mods.push(c.dataset.d);});
+  if($('d-all').checked)acts=['*'];
+  else document.querySelectorAll('#d-acts input[data-act]:checked').forEach(function(c){acts.push(c.dataset.act);});
+  return {mods:mods,acts:acts};
+ }
+ function setDroits(dr){
+  dr=dr||{mods:[],acts:[]};
+  document.querySelectorAll('#d-groups input[data-d]').forEach(function(c){c.checked=dr.mods.indexOf(c.dataset.d)>-1;});
+  $('d-all').checked=dr.acts.indexOf('*')>-1;
+  drawActs(dr.acts);
+ }
+ function actsSummary(dr){
+  dr=dr||{mods:[],acts:[]};var nm={};actsList.forEach(function(a){nm[a.id]=a.name;});
+  if(!dr.acts.length)return 'Aucune activité assignée : ce compte ne voit aucune donnée.';
+  return 'Activités : '+(dr.acts.indexOf('*')>-1?'toutes':dr.acts.map(function(i){return nm[i]||i;}).join(', '));
+ }
+ function droitsSummary(dr){
+  dr=dr||{mods:[],acts:[]};
+  var m=dr.mods.map(function(k){return DLBL[k]||k;});
+  var nm={};actsList.forEach(function(a){nm[a.id]=a.name;});
+  var ac=dr.acts.indexOf('*')>-1?'toutes les activités':dr.acts.map(function(i){return nm[i]||i;}).join(', ');
+  return (m.length?m.length+' droit(s) : '+m.join(' · '):'Aucun droit coché')+(dr.acts.length?' — Activités : '+ac:'');
+ }
+
+ /* ---------- QR personnel du compte ---------- */
+ var qrCur=null;
+ function qrLink(a,key){return loginLink(a).split('?')[0]+'?k='+key;}
+ function openQr(a){
+  var m=document.createElement('div');m.className='qrm';m.id='qrm';
+  m.innerHTML='<div class="in"><h3>'+esc(a.label||a.username)+'</h3><p class="meta">'+esc(a.titre||lvName(a.level))+' · identifiant <b>'+esc(a.username)+'</b></p>'+
+   '<div id="qrBox"><span class="hint">Génération du QR…</span></div>'+
+   '<div class="row"><button class="alt" id="qr-dl" disabled>⬇️ Image</button><button class="alt" id="qr-sh" disabled>📤 Partager</button><button class="alt" id="qr-cp" disabled>🔗 Copier le lien</button><button class="alt" id="qr-pr" disabled>🖨️ Imprimer</button></div>'+
+   '<div class="warn">⚠️ Ce QR ouvre directement le compte, sans mot de passe : remettez-le uniquement à la personne concernée. En cas de perte, renouvelez-le (l\'ancien QR cesse de fonctionner).</div>'+
+   '<div class="row"><button class="dng" id="qr-rn">♻️ Renouveler le QR</button><button class="alt" id="qr-x">Fermer</button></div></div>';
+  document.body.appendChild(m);
+  $('qr-x').onclick=function(){m.remove();};
+  m.addEventListener('click',function(e){if(e.target===m)m.remove();});
+  $('qr-rn').onclick=function(){if(!confirm('Renouveler le QR de « '+a.username+' » ? L\'ancien QR et les sessions ouvertes seront invalidés.'))return;fetchQr(a,true);};
+  fetchQr(a,false);
+ }
+ function fetchQr(a,renew){
+  api('getAccountQr',{username:a.username,renew:!!renew}).then(function(r){
+   var link=qrLink(a,r.key),box=$('qrBox');if(!box)return;
+   box.innerHTML='';
+   new QRCode(box,{text:link,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
+   qrCur={a:a,link:link};
+   ['qr-dl','qr-sh','qr-cp','qr-pr'].forEach(function(i){$(i).disabled=false;});
+   $('qr-cp').onclick=function(){copyText(link,'Lien copié');};
+   $('qr-dl').onclick=function(){qrPng(function(b){var u=URL.createObjectURL(b),x=document.createElement('a');x.href=u;x.download='QR-'+a.username+'.png';document.body.appendChild(x);x.click();setTimeout(function(){URL.revokeObjectURL(u);x.remove();},1500);});};
+   $('qr-sh').onclick=function(){qrPng(function(b){var f=new File([b],'QR-'+a.username+'.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'QR '+(a.label||a.username)}).catch(function(){});else $('qr-dl').click();});};
+   $('qr-pr').onclick=function(){qrPng(function(b){var u=URL.createObjectURL(b),w=window.open('');if(!w){toast('Autorisez les fenêtres pour imprimer.');return;}
+    w.document.write('<img src="'+u+'" style="max-width:100%" onload="setTimeout(function(){print()},200)">');w.document.close();});};
+   if(renew){toast('QR renouvelé');load();}
+  }).catch(function(e){var box=$('qrBox');if(box)box.innerHTML='<span class="hint" style="color:#c0392b">'+esc(e.message)+'</span>';});
+ }
+ function qrPng(cb){
+  var cv=document.querySelector('#qrBox canvas');if(!cv||!qrCur)return;
+  var a=qrCur.a,W=420,H=500,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textAlign='center';
+  x.fillStyle='#0f4c81';x.font='700 24px system-ui,sans-serif';x.fillText(a.label||a.username,W/2,48,W-30);
+  x.fillStyle='#4b5563';x.font='16px system-ui,sans-serif';x.fillText(a.titre||lvName(a.level),W/2,76,W-30);
+  x.imageSmoothingEnabled=false;x.drawImage(cv,60,100,300,300);
+  x.fillStyle='#6b7280';x.font='14px system-ui,sans-serif';x.fillText('Scannez pour ouvrir votre compte',W/2,432);
+  x.fillText('Identifiant : '+a.username,W/2,456);
+  c.toBlob(cb,'image/png');
+ }
+
+ /* ---------- Mon mot de passe ---------- */
+ function changeMine(){
+  var o=$('m-old').value,n=$('m-new').value;
+  if(!o||String(n).length<8){err('Saisissez le mot de passe actuel et un nouveau mot de passe de 8 caractères minimum.');return;}
+  callApi('changePassword',{token:tok,newPassword:n},o).then(function(r){
+   if(!r||!r.ok){err(r&&r.error||'Erreur');return;}
+   err('');$('m-old').value=$('m-new').value='';toast('Mot de passe modifié');
+  }).catch(function(e){err(e.message);});
+ }
+</script></body></html>

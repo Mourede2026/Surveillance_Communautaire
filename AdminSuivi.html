@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi de la collecte</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+ :root{--brand:#0f4c81;--ok:#1a7f4b;--warn:#b26a00;--bad:#c0392b}
+ *{box-sizing:border-box}
+ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f8;margin:0;color:#1f2937}
+ header{background:var(--brand);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+ header h1{margin:0;font-size:1.05rem}
+ header nav a,header nav button{color:#cfe3f7;text-decoration:none;font-size:.85rem;margin-left:12px;background:none;border:0;cursor:pointer;font-family:inherit;padding:0}
+ main{max-width:1040px;margin:0 auto;padding:16px}
+ .box{background:#fff;border-radius:14px;padding:18px;margin:0 0 14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+ #login{max-width:360px;margin:40px auto}
+ h2{font-size:1rem;color:var(--brand);margin:0 0 6px} h3{font-size:.95rem;margin:0 0 6px}
+ .hint{color:#6b7280;font-size:.82rem;margin:0 0 10px}
+ input,button,select{padding:10px 12px;border-radius:10px;font-size:.95rem;font-family:inherit}
+ input,select{width:100%;border:1px solid #dfe4ea;margin-top:4px;background:#fff}
+ label.l{font-size:.78rem;color:#6b7280;display:block;margin-top:10px}
+ button.pri{border:0;background:var(--brand);color:#fff;font-weight:600;cursor:pointer}
+ button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand);cursor:pointer;font-size:.85rem;padding:8px 12px}
+ button.dng{background:#fff;color:var(--bad);border:1px solid var(--bad);cursor:pointer;font-size:.85rem;padding:8px 12px}
+ button:disabled{opacity:.45;cursor:default}
+ .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+ .row input,.row select{width:auto;margin:0}
+ .grid{display:grid;gap:10px}
+ @media (min-width:700px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}}
+ .tabs{display:flex;gap:6px;margin:0 0 12px}
+ .tabs button{flex:1;border:1px solid #dfe4ea;background:#fff;color:#4b5563;cursor:pointer;padding:10px;border-radius:10px;font-weight:600}
+ .tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+ #err{color:var(--bad);font-size:.9rem;margin:8px 0}
+ /* rapport (exporté en image) */
+ #report{background:#fff;border-radius:14px;padding:20px}
+ #report h1{margin:0;font-size:1.25rem;color:var(--brand)}
+ .sub{color:#6b7280;font-size:.85rem;margin:3px 0 0}
+ .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+ .kpi{border:1px solid #e5e9ee;border-radius:12px;padding:12px;background:#fafbfc}
+ .kpi b{display:block;font-size:1.5rem;color:var(--brand)} .kpi span{font-size:.78rem;color:#6b7280}
+ .sec{margin:22px 0 0;padding-top:14px;border-top:2px solid #eef2f6}
+ .sec h2{font-size:1.05rem}
+ .secHead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+ .secHead h2{margin:0}
+ .secImgBtn{font-size:.76rem;padding:5px 10px;white-space:nowrap}
+ #sec-resume{margin-top:0;padding-top:0;border-top:0}
+ table{width:100%;border-collapse:collapse;font-size:.84rem}
+ th{background:#eef3f8;color:#33475b;text-align:left;padding:8px 6px;font-weight:600;white-space:nowrap}
+ td{padding:8px 6px;border-bottom:1px solid #eef2f6;vertical-align:middle}
+ td.n,th.n{text-align:right;white-space:nowrap}
+ .scroll{overflow-x:auto}
+ .bar{height:10px;background:#e8edf2;border-radius:99px;overflow:hidden;min-width:70px;position:relative}
+ .bar i{display:block;height:100%;border-radius:99px}
+ .pill{display:inline-block;font-size:.72rem;padding:2px 8px;border-radius:99px;white-space:nowrap}
+ .p-ok{background:#e6f6ee;color:var(--ok)}.p-warn{background:#fff4e0;color:var(--warn)}.p-bad{background:#fdecea;color:var(--bad)}.p-na{background:#eef0f3;color:#6b7280}
+ .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.78rem;margin-top:6px}
+ .legend span{display:inline-flex;align-items:center;gap:5px}.legend i{display:inline-block;width:14px;height:4px;border-radius:2px}
+ .legend i.d{background:repeating-linear-gradient(90deg,#111 0 5px,transparent 5px 8px)!important;height:3px}
+ svg text{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+ .foot{margin-top:16px;font-size:.74rem;color:#9aa3ad}
+ .empty{color:#6b7280;font-size:.9rem;padding:10px 0}
+ /* configuration */
+ .cfgtb td,.cfgtb th{padding:6px 4px}
+ .cfgtb input{margin:0;padding:7px 8px;font-size:.9rem;width:100%;min-width:64px}
+ .sup{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #eef2f6}
+ .sup .nm{flex:1;min-width:160px}.sup small{color:#6b7280;display:block}
+ .sup input[type=checkbox]{width:20px;height:20px;margin:0}
+ #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;display:none;z-index:50}
+ .live{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;color:#6b7280}.live input{width:auto;margin:0}
+</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f4c81"><link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+</head><body>
+<header>
+ <h1>📈 Suivi de la collecte</h1>
+ <nav><a href="index.html">Accueil</a><span id="adminLinks"><a href="AdminQR.html">⚙️ Administration</a><a href="AdminDashboard.html">📊 Tableau de bord</a><a href="AdminRapport.html">📑 Rapports</a><a href="Compta.html">💳 Comptabilité</a><a href="AdminAttestations.html">🎓 Attestations</a></span><button id="logout" style="display:none" onclick="location.reload()">Déconnexion</button></nav>
+</header>
+<main>
+ <div class="box" id="login">
+  <h3>Connexion</h3>
+  <p class="hint">Administrateur ou superviseur d'activité.</p>
+  <input id="u" placeholder="Identifiant" autocomplete="username" autocapitalize="none">
+  <input id="p" type="password" placeholder="Mot de passe" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+  <button class="pri" style="width:100%;margin-top:12px" onclick="login()">Se connecter</button>
+ </div>
+ <div id="err"></div>
+
+ <div id="panel" style="display:none">
+  <div class="box">
+   <label class="l" for="sel" style="margin-top:0">Activité</label>
+   <select id="sel" onchange="pick(this.value)"></select>
+   <div class="row">
+    <button class="alt" onclick="refresh(true)">↻ Actualiser</button>
+    <label class="live"><input type="checkbox" id="auto" checked> Actualisation automatique (1 min)</label>
+    <button class="pri" id="expBtn" onclick="exportPng(false)">📷 Exporter en image</button>
+    <button class="alt" id="shBtn" onclick="exportPng(true)" style="display:none">📤 Partager l'image</button>
+   </div>
+  </div>
+  <div class="tabs" id="tabs"><button id="t-suivi" class="on" onclick="tab('suivi')">📈 Suivi</button><button id="t-rej" onclick="tab('rej')">🚫 Rejets</button><button id="t-sat" onclick="tab('sat')">😊 Satisfaction</button><button id="t-tel" style="display:none" onclick="tab('tel')">📱 Téléphones</button><button id="t-pt" style="display:none" onclick="tab('pt')">📷 Par téléphone</button><button id="t-eff" style="display:none" onclick="tab('eff')">🧑‍⚕️ Effectif</button><button id="t-conf" onclick="tab('conf')">⚙️ Configuration</button></div>
+
+  <div id="v-suivi"><div id="report"><div class="empty">Chargement…</div></div></div>
+
+  <div id="v-rej" style="display:none"></div>
+
+  <div id="v-sat" style="display:none"></div>
+
+  <div id="v-tel" style="display:none"></div>
+
+  <div id="v-pt" style="display:none"></div>
+
+  <div id="v-eff" style="display:none"></div>
+
+  <div id="v-conf" style="display:none"></div>
+ </div>
+</main>
+<div id="toast"></div>
+<script src="config.js"></script><script src="sidebar.js"></script>
+<script src="hlabels.js"></script>
+<script src="hz_textes.js"></script>
+<script src="rapport.js"></script>
+<script>
+ var tok='', me=null, acts=[], cur='', data=null, cfg=null, timer=null, view='suivi';
+ var COLORS=['#0f4c81','#e67e22','#1a9e5c','#8e44ad','#c0392b','#16a5b8','#d4ac0d','#7f8c8d','#e84393','#2e86c1','#6c5b3e','#52be80'];
+ var FORM_LBL={usagers:'Usagers',cogecs:'COGECS',communaute:'Communauté'};
+ function $(i){return document.getElementById(i);}
+ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+ function err(t){$('err').textContent=t||'';}
+ function toast(t){var x=$('toast');x.textContent=t;x.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){x.style.display='none';},2400);}
+ function frDate(s){return s?String(s).split('-').reverse().join('/'):'';}
+ function shortDate(s){var p=String(s).split('-');return p[2]+'/'+p[1];}
+ function frDT(iso){var d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('fr-FR')+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
+ function num(n,d){return n==null?'—':(Math.round(n*Math.pow(10,d||0))/Math.pow(10,d||0)).toLocaleString('fr-FR');}
+ function slug(t){return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,60)||'activite';}
+ function saveBlob(b,name){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
+ function api(action,d,pw){d=d||{};d.token=tok;return callApi(action,d,pw).then(function(r){if(!r||!r.ok)throw new Error(r&&r.error||'Erreur');return r;});}
+
+ /* ---------- Connexion ---------- */
+ (function(){try{var q=new URLSearchParams(location.search).get('u');if(q){$('u').value=q;setTimeout(function(){$('p').focus();},50);}}catch(e){}})();
+ function login(){
+  err('Connexion…');
+  callApi('accountLogin',{username:$('u').value.trim()},$('p').value).then(function(r){
+   if(!r||!r.ok){err(r&&r.error||'Échec de connexion');return;}
+   var lv=r.account.level;
+   if(!suiviOk(r.account)){err("Ce compte n'a pas accès au suivi de la collecte.");return;}
+   AdmSession.save(r);onLogged(r);
+  }).catch(function(e){err(e.message||'Erreur de connexion.');});
+ }
+ function suiviOk(a){var lv=a.level;if(lv==='admin'||lv==='superviseur_act')return true;return lv==='responsable'&&((a.droits||{}).mods||[]).indexOf('suivi')>-1;}
+ function hasEff(){return !!(me&&((me.droits||{}).mods||[]).indexOf('eff')>-1);}
+ function hasD(m){return me&&me.level==='responsable'?(((me.droits||{}).mods)||[]).indexOf(m)>-1:true;}
+ function onLogged(r){var lv=r.account.level;
+  tok=r.token;me=r.account;err('');$('login').style.display='none';$('panel').style.display='block';$('logout').style.display='inline';
+  var adm=lv==='admin';admFlag=adm;$('t-tel').style.display=adm?'':'none';$('t-pt').style.display=adm?'':'none';$('adminLinks').style.display=adm?'inline':'none';
+  $('t-rej').style.display=hasD('rej')?'':'none';$('t-sat').style.display=hasD('sat')?'':'none';$('t-conf').style.display=hasD('conf')?'':'none';$('t-eff').style.display=(!adm&&hasEff())?'':'none';
+  if(navigator.canShare&&navigator.share)$('shBtn').style.display='';
+  loadList();}
+ window.addEventListener('load',function(){var s=AdmSession.restore(['admin','superviseur_act','responsable']);if(s&&suiviOk(s.account))onLogged(s);});
+ function loadList(){
+  api('suiviList').then(function(r){
+   acts=r.activities||[];
+   if(!acts.length){$('sel').innerHTML='<option value="">'+(r.admin?"Aucune activité — créez-en une dans Administration":"Aucune activité ne vous est encore affectée")+'</option>';$('report').innerHTML='<div class="empty">'+(r.admin?'Créez une activité dans Administration.':"Contactez l'administrateur pour qu'il vous affecte une activité.")+'</div>';return;}
+   if(!cur||!acts.some(function(a){return a.id===cur;}))cur=acts[0].id;
+   $('sel').innerHTML=acts.map(function(a){return '<option value="'+esc(a.id)+'"'+(a.id===cur?' selected':'')+'>'+esc(a.name)+((a.debut||a.fin)?' ('+frDate(a.debut)+(a.fin?' → '+frDate(a.fin):'')+')':'')+'</option>';}).join('');
+   pick(cur);
+  }).catch(function(e){err(e.message);});
+ }
+ function pick(id){cur=id;cfg=null;data=null;sat=null;if(view==='conf')loadConf();else if(view==='eff')loadEff();else refresh(true);}
+ function tab(v){
+  view=v;['suivi','rej','sat','tel','pt','eff','conf'].forEach(function(k){$('t-'+k).className=v===k?'on':'';$('v-'+k).style.display=v===k?'block':'none';});
+  $('expBtn').style.display=$('shBtn').style.display=(v==='suivi')?'':'none';if(v==='suivi'&&!(navigator.canShare&&navigator.share))$('shBtn').style.display='none';
+  if(v==='conf'&&!cfg)loadConf();else if(v==='eff')loadEff();else if(v==='suivi')refresh(true);else if(v==='sat')loadSat();else if(v==='tel')drawTel();else if(v==='pt'){if(data)drawPT();else refresh(true);}else if(v==='rej'){if(data)drawRej();else refresh(true);}
+ }
+ function refresh(manual){
+  if(!cur)return;
+  api('suiviGet',{actId:cur}).then(function(r){data=r;err('');if(view==='suivi')drawReport();else if(view==='rej')drawRej();else if(view==='pt')drawPT();if(admFlag)telBadge();}).catch(function(e){err(e.message);});
+ }
+ setInterval(function(){if($('auto')&&$('auto').checked&&tok&&view==='suivi'&&!document.hidden)refresh(false);},60000);
+
+
+
+ /* ---------- Téléphones des enquêteurs (autorisation par l'administrateur) ---------- */
+ var admFlag=false,telData=null;
+ function telBadge(){if(!cur)return;api('suiviDevices',{actId:cur}).then(function(r){telData=r;var n=(r.appareils||[]).filter(function(x){return x.statut==='ATTENTE';}).length;$('t-tel').textContent='📱 Téléphones'+(n?' ('+n+')':'');if(view==='tel')drawTelHtml();if(view==='pt'&&data)drawPT();}).catch(function(){});}
+ function drawTel(){if(!telData){$('v-tel').innerHTML='<div class="empty">Chargement…</div>';}else drawTelHtml();telBadge();}
+ function drawTelHtml(){
+  var L=(telData&&telData.appareils)||[],by={};L.forEach(function(x){(by[x.enqId]=by[x.enqId]||{x:x,l:[]}).l.push(x);});
+  var h='<h1>Téléphones des enquêteurs</h1><p class="sub">Chaque enquêteur peut utiliser <b>2 téléphones</b> au maximum, et <b>chaque téléphone doit être autorisé par vous</b> : tant qu\'il est en attente, ses réponses restent sur l\'appareil.</p>';
+  var pend=L.filter(function(x){return x.statut==='ATTENTE';});
+  h+='<div class="box"><h2>Demandes en attente ('+pend.length+')</h2>'+(pend.length?'<div class="scroll"><table><thead><tr><th>Enquêteur</th><th>Téléphone</th><th>Demandé le</th><th></th></tr></thead><tbody>'+pend.map(function(x){return '<tr><td><b>'+esc(x.prenom)+'</b> '+esc(x.nom)+' <small style="color:#6b7280">N° '+esc(x.numero)+'</small></td><td>…'+esc(x.code)+'</td><td>'+frHMS(x.demande)+'</td><td style="white-space:nowrap"><button onclick="telDecide(\''+esc(x.enqId)+'\',\''+esc(x.dev)+'\',\'AUTORISE\')">✅ Autoriser</button> <button class="alt" onclick="telDecide(\''+esc(x.enqId)+'\',\''+esc(x.dev)+'\',\'REFUSE\')">⛔ Refuser</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Aucune demande en attente.</div>')+'</div>';
+  h+='<div class="box"><h2>Tous les téléphones</h2>'+(L.length?'<div class="scroll"><table><thead><tr><th>Enquêteur</th><th>Téléphone</th><th>Statut</th><th>Demandé le</th><th>Décidé le</th><th></th></tr></thead><tbody>'+L.map(function(x){var ok=x.statut==='AUTORISE',w=x.statut==='ATTENTE';return '<tr><td>'+esc(x.prenom)+' '+esc(x.nom)+' <small style="color:#6b7280">N° '+esc(x.numero)+'</small></td><td>…'+esc(x.code)+'</td><td><span class="pill '+(ok?'p-ok':w?'p-warn':'p-bad')+'">'+(ok?'Autorisé':w?'En attente':'Refusé')+'</span></td><td>'+frHMS(x.demande)+'</td><td>'+(x.decide?frHMS(x.decide)+(x.par?' · '+esc(x.par):''):'—')+'</td><td>'+(ok?'<button class="alt" onclick="telDecide(\''+esc(x.enqId)+'\',\''+esc(x.dev)+'\',\'REFUSE\')">Retirer</button>':(!w?'<button class="alt" onclick="telDecide(\''+esc(x.enqId)+'\',\''+esc(x.dev)+'\',\'AUTORISE\')">Autoriser</button>':''))+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Aucun téléphone enregistré pour le moment. Un téléphone est enregistré à la première connexion ou au premier envoi d\'une réponse.</div>')+'</div>';
+  $('v-tel').innerHTML=h;
+ }
+ function telDecide(enqId,dev,decision){
+  if(decision==='REFUSE'&&!confirm('Refuser ou retirer ce téléphone ? Ses réponses ne seront plus acceptées.'))return;
+  api('suiviDeviceDecision',{actId:cur,enqId:enqId,dev:dev,decision:decision}).then(function(){telBadge();}).catch(function(e){err(e.message);});
+ }
+
+ /* ---------- Rapport des rejets ---------- */
+ var rejFilter='';
+ function fmtDur(sec){sec=Math.round(sec);var neg=sec<0;sec=Math.abs(sec);var m=Math.floor(sec/60),r=sec%60;return (neg?'-':'')+(m?m+' min ':'')+r+' s';}
+ function frHMS(iso){var d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('fr-FR')+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+ function telLbl(n,code){return n?('Téléphone '+n+(code?' (…'+esc(code)+')':'')):'Téléphone non identifié';}
+ function motifTxt(r){
+  if(r.m==='duree')return {t:'Durée trop courte',d:'Le questionnaire a duré '+fmtDur(r.dur)+' ; minimum exigé : '+num(r.min,1)+' min.'};
+  if(r.m==='intervalle')return {t:'Intervalle trop court',d:(r.gap<0?'Commencé '+fmtDur(-r.gap)+' AVANT la fin du précédent (chevauchement)':'Commencé '+fmtDur(r.gap)+' après la fin du précédent')+' sur le même téléphone (précédent terminé le '+frHMS(r.prevEnd)+') ; minimum exigé : '+num(r.min,1)+' min.'};
+  return {t:'Plafond journalier',d:'Ce téléphone avait déjà atteint son maximum de '+r.cap+' questionnaires pour ce jour (tous centres confondus).'};
+ }
+ function allRej(){var out=[];((data&&data.enqueteurs)||[]).forEach(function(e){(e.rejets||[]).forEach(function(r){out.push({e:e,r:r});});});out.sort(function(a,b){return a.r.s<b.r.s?-1:1;});return out;}
+ function drawRej(){
+  var d=data,box=$('v-rej');if(!d){box.innerHTML='<div class="empty">Chargement…</div>';return;}
+  var list=d.enqueteurs||[],h='<h1>Questionnaires rejetés</h1><p class="sub">'+esc(d.activity.name)+' · Situation au '+frDT(d.generatedAt)+'</p>';
+  h+='<div class="box"><h2>Comment lire ce rapport</h2><p class="hint">Un questionnaire rejeté est bien enregistré, mais n\'est pas compté pour le gain de l\'enquêteur. Le contrôle se fait <b>téléphone par téléphone</b> : le même compte peut être utilisé sur plusieurs téléphones qui collectent en même temps, sans rejet. Trois motifs existent : <b>durée trop courte</b>, <b>intervalle trop court</b> avec le questionnaire précédent <b>du même téléphone</b>, et <b>plafond journalier</b> d\'un téléphone (tous centres confondus).<br>Un téléphone est reconnu grâce à un identifiant créé automatiquement à sa première utilisation de l\'application et envoyé avec chaque réponse (les 4 derniers caractères sont affichés pour les distinguer). Si l\'enquêteur vide les données du navigateur ou réinstalle l\'application, le téléphone reçoit un nouvel identifiant et apparaît comme un nouveau téléphone. Les anciennes réponses sans identifiant sont indiquées « non identifié » et ne sont pas soumises au contrôle d\'intervalle.</p></div>';
+  var tot=0,v=0;list.forEach(function(e){tot+=e.nbRej;v+=e.nbValid;});
+  h+='<div class="kpis"><div class="kpi"><b>'+num(v)+'</b><span>Questionnaires validés</span></div><div class="kpi"><b>'+num(tot)+'</b><span>Questionnaires rejetés</span></div></div>';
+  h+='<div class="box"><h2>Par enquêteur et par téléphone</h2><div class="scroll"><table><thead><tr><th>N°</th><th>Enquêteur</th><th>Téléphone</th><th>Premier début</th><th>Dernière fin</th><th class="n">Reçus</th><th class="n">Validés</th><th class="n">Rejetés</th></tr></thead><tbody>';
+  var any=false;
+  list.filter(function(e){return (e.appareils||[]).length;}).forEach(function(e){
+   e.appareils.forEach(function(ap,i){any=true;
+    h+='<tr>'+(i===0?'<td rowspan="'+e.appareils.length+'">'+esc(e.numero||'—')+'</td><td rowspan="'+e.appareils.length+'"><b>'+esc(e.name)+'</b> <small style="color:#6b7280">'+esc(e.nom)+'</small><br><small style="color:#6b7280">Compte : '+num(e.nbValid)+' validés · '+num(e.nbRej)+' rejetés</small></td>':'')+
+     '<td>'+telLbl(ap.n,ap.code)+'</td><td>'+(ap.first?frHMS(ap.first):'—')+'</td><td>'+(ap.last?frHMS(ap.last):'—')+'</td><td class="n">'+num(ap.total)+'</td><td class="n">'+num(ap.valid)+'</td><td class="n">'+(ap.rej?'<span class="pill p-bad">'+num(ap.rej)+'</span>':'0')+'</td></tr>';});
+  });
+  if(!any)h+='<tr><td colspan="8" class="empty">Aucune réponse pour le moment.</td></tr>';
+  h+='</tbody></table></div></div>';
+  var fk=d.forms||[];
+  h+='<div class="box"><h2>Par enquêteur, téléphone, centre et cible</h2><p class="hint">Pour chaque téléphone d\'un compte : nombre de questionnaires de chaque cible dans chaque centre, au format <b>validés / reçus</b> (le nombre en rouge indique les rejetés).</p><div class="scroll"><table><thead><tr><th>N°</th><th>Enquêteur</th><th>Téléphone</th><th>Centre</th>'+fk.map(function(f){return '<th class="n">'+esc(FORM_LBL[f]||f)+'</th>';}).join('')+'</tr></thead><tbody>';
+  var any2=false;
+  list.forEach(function(e){(e.appareilsCentres||[]).forEach(function(ac){any2=true;
+   h+='<tr><td>'+esc(e.numero||'—')+'</td><td><b>'+esc(e.name)+'</b> <small style="color:#6b7280">'+esc(e.nom||'')+'</small></td><td>'+telLbl(ac.n,ac.code)+'</td><td>'+esc(ac.centre)+'</td>'+fk.map(function(f){var c=(ac.cibles||{})[f];return '<td class="n">'+(c?num(c.valid)+' / '+num(c.total)+(c.rej?' <span class="pill p-bad">'+num(c.rej)+'</span>':''):'—')+'</td>';}).join('')+'</tr>';});});
+  if(!any2)h+='<tr><td colspan="'+(4+fk.length)+'" class="empty">Aucune réponse pour le moment.</td></tr>';
+  h+='</tbody></table></div></div>';
+  var rows=allRej();
+  h+='<div class="box"><h2>Détail des questionnaires rejetés ('+rows.length+')</h2><div class="row"><select id="rejSel" onchange="rejFilter=this.value;drawRej()"><option value="">Tous les enquêteurs</option>'+list.filter(function(e){return e.nbRej>0;}).map(function(e){var k=e.key||e.id||e.name;return '<option value="'+esc(k)+'"'+(rejFilter===k?' selected':'')+'>'+esc(e.name+' '+(e.nom||''))+' ('+e.nbRej+')</option>';}).join('')+'</select><button class="alt" id="rejPdfBtn" onclick="exportRejPdf()">⬇️ PDF</button><button class="alt" id="rejXlsxBtn" onclick="exportRejXlsx()">⬇️ Excel</button></div>';
+  if(rejFilter)rows=rows.filter(function(x){return (x.e.key||x.e.id||x.e.name)===rejFilter;});
+  h+='<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Enquêteur</th><th>Téléphone</th><th>Formulaire</th><th>Centre</th><th>Début</th><th>Fin</th><th>Motif du rejet</th></tr></thead><tbody>'+
+   (rows.length?rows.map(function(x){var m=motifTxt(x.r);return '<tr><td><b>'+esc(x.e.name)+'</b> <small style="color:#6b7280">'+esc(x.e.nom||'')+'</small></td><td>'+telLbl(x.r.tel,x.r.code)+'</td><td>'+esc(FORM_LBL[x.r.f]||x.r.f)+'</td><td>'+esc(x.r.c||'—')+'</td><td>'+frHMS(x.r.s)+'</td><td>'+frHMS(x.r.e)+'</td><td><span class="pill p-bad">'+m.t+'</span><br><small>'+esc(m.d)+'</small></td></tr>';}).join(''):'<tr><td colspan="7" class="empty">Aucun questionnaire rejeté.</td></tr>')+'</tbody></table></div>';
+  if(list.some(function(e){return (e.rejets||[]).length>=500;}))h+='<p class="hint">La liste est limitée à 500 rejets par enquêteur.</p>';
+  box.innerHTML=h+'</div>';
+ }
+ /* Lignes du rapport des rejets, communes aux exports PDF et Excel (respecte le filtre enquêteur en cours) */
+ function rejExportRows(){
+  var rows=allRej();
+  if(rejFilter)rows=rows.filter(function(x){return (x.e.key||x.e.id||x.e.name)===rejFilter;});
+  var head=['Numéro','Enquêteur','Téléphone','Formulaire','Centre','Début','Fin','Motif','Détail'];
+  var body=rows.map(function(x){var m=motifTxt(x.r);return [x.e.numero||'',x.e.name+(x.e.nom?' '+x.e.nom:''),x.r.tel?('Téléphone '+x.r.tel):'Non identifié',FORM_LBL[x.r.f]||x.r.f,x.r.c||'—',frHMS(x.r.s),frHMS(x.r.e),m.t,m.d];});
+  return {head:head,body:body};
+ }
+ function exportRejPdf(){
+  if(!data){toast('Rien à exporter');return;}
+  var J=window.jspdf&&window.jspdf.jsPDF;
+  if(!J||!J.API||!J.API.autoTable){err("Bibliothèque PDF non chargée (connexion Internet requise).");return;}
+  var btn=$('rejPdfBtn'),old=btn.textContent;btn.disabled=true;btn.textContent='…';
+  try{
+   var r=rejExportRows(),doc=new J({orientation:'l',unit:'pt',format:'a4'});
+   doc.setFontSize(13);doc.text('Questionnaires rejetés — '+(data.activity&&data.activity.name||''),40,34);
+   doc.setFontSize(9);doc.text('Situation au '+frDT(data.generatedAt),40,50);
+   doc.autoTable({head:[r.head],body:r.body,startY:62,styles:{fontSize:8,cellPadding:4},headStyles:{fillColor:[15,76,129]},margin:{left:40,right:40}});
+   doc.save('rejets_'+slug((data&&data.activity&&data.activity.name)||'activite')+'.pdf');
+  }catch(e){err('Export impossible : '+(e&&e.message||e));}
+  btn.disabled=false;btn.textContent=old;
+ }
+ function exportRejXlsx(){
+  if(!data){toast('Rien à exporter');return;}
+  if(typeof XLSX==='undefined'){err("Bibliothèque Excel non chargée (connexion Internet requise).");return;}
+  var btn=$('rejXlsxBtn'),old=btn.textContent;btn.disabled=true;btn.textContent='…';
+  try{
+   var r=rejExportRows(),ws=XLSX.utils.aoa_to_sheet([r.head].concat(r.body)),wb=XLSX.utils.book_new();
+   ws['!cols']=r.head.map(function(){return {wch:18};});
+   XLSX.utils.book_append_sheet(wb,ws,'Rejets');
+   XLSX.writeFile(wb,'rejets_'+slug((data&&data.activity&&data.activity.name)||'activite')+'.xlsx');
+  }catch(e){err('Export impossible : '+(e&&e.message||e));}
+  btn.disabled=false;btn.textContent=old;
+ }
+
+ /* ---------- Graphique SVG ---------- */
+ function lineChart(days,series,W,H){
+  var L=46,R=16,T=14,B=34,pw=W-L-R,ph=H-T-B,max=0,i;
+  series.forEach(function(s){s.values.forEach(function(v){if(v!=null&&v>max)max=v;});});
+  if(max<=0)max=1;var step=Math.pow(10,Math.floor(Math.log10(max)));var nice=[1,2,2.5,5,10].map(function(m){return m*step;}).filter(function(v){return v>=max/6;})[0]||step*10;
+  var top=Math.ceil(max/nice)*nice;if(top<max)top+=nice;
+  var n=days.length,x=function(i){return L+(n<=1?pw/2:i*pw/(n-1));},y=function(v){return T+ph-(v/top)*ph;},o='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block">';
+  for(var g=0;g<=top;g+=nice){o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(g)+'" y2="'+y(g)+'" stroke="#e5e9ee"/><text x="'+(L-6)+'" y="'+(y(g)+4)+'" text-anchor="end" font-size="11" fill="#6b7280">'+num(g)+'</text>';}
+  var every=Math.max(1,Math.ceil(n/8));
+  for(i=0;i<n;i+=every)o+='<text x="'+x(i)+'" y="'+(H-10)+'" text-anchor="middle" font-size="11" fill="#6b7280">'+shortDate(days[i])+'</text>';
+  o+='<line x1="'+L+'" x2="'+L+'" y1="'+T+'" y2="'+(T+ph)+'" stroke="#cbd2da"/><line x1="'+L+'" x2="'+(W-R)+'" y1="'+(T+ph)+'" y2="'+(T+ph)+'" stroke="#cbd2da"/>';
+  series.forEach(function(s){
+   var pts=[];s.values.forEach(function(v,i){if(v!=null)pts.push(x(i)+','+y(v));});
+   if(!pts.length)return;
+   if(pts.length===1){var p=pts[0].split(',');o+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+s.color+'"/>';}
+   else o+='<polyline fill="none" stroke="'+s.color+'" stroke-width="'+(s.dash?2:2.4)+'"'+(s.dash?' stroke-dasharray="7 5"':'')+' stroke-linejoin="round" points="'+pts.join(' ')+'"/>';
+  });
+  return o+'</svg>';
+ }
+ function statusOf(e){
+  if(e.objectif==null)return ['p-na','Sans objectif'];
+  if(e.pct>=100)return ['p-ok','Objectif atteint'];
+  if(e.attendu==null)return ['p-na','—'];
+  if(e.ecart>=0)return ['p-ok','Dans le rythme'];
+  return e.ecart>=-0.1*e.objectif?['p-warn','Léger retard']:['p-bad','En retard'];
+ }
+ function bar(p,color){p=Math.max(0,Math.min(100,p||0));return '<div class="bar"><i style="width:'+p+'%;background:'+color+'"></i></div>';}
+ function barColor(p){return p>=100?'#1a7f4b':p>=60?'#0f4c81':p>=30?'#e69f1b':'#c0392b';}
+
+ /* ---------- Rapport ---------- */
+
+ function centresHtml(cs){
+  if(data&&data.activity&&data.activity.level==='hopital')return '';   // un hôpital = un seul centre
+  if(!cs||(!cs.liste.length&&!cs.prevus))return '';
+  var nd=cs.nonDemarres,h='<div class="box" id="sec-centres"><div class="secHead"><h2>🏥 Centres : terminés et recensés</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sec-centres\',\'centres\',this)">📷 Image</button></div><div class="kpis"><div class="kpi"><b>'+num(cs.termines)+'</b><span>Terminés (score atteint)</span></div><div class="kpi"><b>'+num(cs.enCours)+'</b><span>En cours</span></div><div class="kpi"><b>'+(nd==null?'—':num(nd))+'</b><span>Non démarrés'+(nd==null?' (nombre de centres prévus non renseigné)':'')+'</span></div>'+(cs.prevus?'<div class="kpi"><b>'+num(cs.prevus)+'</b><span>Centres prévus</span></div>':'')+'</div>';
+  if(!cs.quotaDefini)h+='<p class="hint">Définissez le quota par centre dans la Configuration pour distinguer les centres terminés des centres en cours.</p>';
+  if(cs.liste.length){
+   var fk=Object.keys(cs.quotas||{}).filter(function(k){return cs.quotas[k]>0;});if(!fk.length)fk=(data&&data.forms)||[];
+   h+='<div class="scroll"><table><thead><tr><th>Centre</th><th>Statut</th>'+fk.map(function(k){return '<th class="n">'+esc(FORM_LBL[k]||k)+'</th>';}).join('')+'<th class="n">Recensés (validés)</th><th>Avancement</th><th class="n">Enquêteurs</th></tr></thead><tbody>'+cs.liste.map(function(c){
+    return '<tr><td>'+esc(c.centre)+'</td><td><span class="pill '+(c.statut==='termine'?'p-ok':'p-warn')+'">'+(c.statut==='termine'?'Terminé':'En cours')+'</span></td>'+fk.map(function(k){return '<td class="n">'+num(c.valides[k]||0)+(cs.quotas[k]?' / '+num(cs.quotas[k]):'')+'</td>';}).join('')+'<td class="n"><b>'+num(c.recenses)+'</b>'+(c.recusTotal>c.recenses?'<br><small style="color:#6b7280">'+num(c.recusTotal)+' reçus</small>':'')+'</td><td>'+bar(c.pct,barColor(c.pct))+'<small>'+num(c.pct,1)+' %</small></td><td class="n">'+num(c.enqs)+'</td></tr>';}).join('')+'</tbody></table></div>';
+  }
+  return h+'</div>';
+ }
+ function drawReport(){
+  var d=data,a=d.activity,t=d.totals,h='';
+  var per=(a.debut||a.fin)?'Période : '+(a.debut?'du '+frDate(a.debut):'')+(a.fin?' au '+frDate(a.fin):''):'';
+  var av=t.objectif>0?Math.round(t.realise/t.objectif*1000)/10:null;
+  h+='<div class="sec" id="sec-resume"><div class="secHead"><div><h1 style="margin:0">'+esc(a.name)+'</h1><p class="sub">'+(a.level==='hopital'?'🏥 Hôpital':'🏘️ Zone sanitaire')+(a.cible?' — '+esc(a.cible):'')+(per?' · '+per:'')+'</p><p class="sub">Situation au '+frDT(d.generatedAt)+(d.supervisors&&d.supervisors.length?' · Superviseur(s) : '+esc(d.supervisors.join(', ')):'')+'</p></div><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sec-resume\',\'resume\',this)">📷 Image</button></div>';
+  h+='<div class="kpis">'+
+   '<div class="kpi"><b>'+num(t.realise)+'</b><span>Questionnaires collectés</span></div>'+
+   '<div class="kpi"><b>'+num(t.valides)+'</b><span>Validés</span></div><div class="kpi"><b>'+num(t.rejetes)+'</b><span>Rejetés (durée ou intervalle)</span></div>'+
+   '<div class="kpi"><b>'+(t.objectif>0?num(t.objectif):'—')+'</b><span>Objectif total</span></div>'+
+   '<div class="kpi"><b>'+(t.objectif>0&&d.totalDays?num(t.attendu,1):'—')+'</b><span>Attendu à ce jour</span></div>'+
+   '<div class="kpi"><b>'+(av!=null?num(av,1)+' %':'—')+'</b><span>Avancement</span></div>'+
+   '<div class="kpi"><b>'+(d.totalDays?d.elapsed+' / '+d.totalDays:d.elapsed||'—')+'</b><span>Jours écoulés</span></div>'+
+   '<div class="kpi"><b>'+t.nbInscrits+'</b><span>Enquêteur(s) inscrit(s)'+(t.nbInscrits?' · '+t.nbActifs+' actif(s)':'')+'</span></div>'+
+   (d.paiement&&d.paiement.montant!=null?'<div class="kpi"><b>'+num(d.paiement.montant)+'</b><span>Montant total à payer (FCFA)</span></div>':'')+'</div></div>';
+  h+='<div class="sec" id="sec-evolution"><div class="secHead"><h2>Évolution de la collecte par enquêteur</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sec-evolution\',\'evolution\',this)">📷 Image</button></div>';
+  if(!d.enqueteurs.length){h+='<div class="empty">Aucun enquêteur inscrit et aucune réponse reçue pour cette activité. Les enquêteurs s\'inscrivent (nom, prénom, numéro) à leur première connexion.</div>';}
+  else{
+   var ser=d.enqueteurs.slice(0,12).map(function(e,i){return {name:e.name,color:COLORS[i%COLORS.length],values:e.cumul};});
+   var legend=ser.map(function(s){return '<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>';}).join('');
+   if(d.attenduMoyen){ser.push({name:'',color:'#111',dash:true,values:d.attenduMoyen});legend+='<span><i class="d"></i><b>Niveau moyen attendu</b> ('+num(d.avgObjectif,1)+' / enquêteur sur la période)</span>';}
+   h+='<p class="sub" style="margin-bottom:6px">Nombre cumulé de questionnaires, jour après jour.'+(d.attenduMoyen?'':' Définissez des objectifs (onglet Configuration) pour afficher le niveau attendu.')+'</p>'+lineChart(d.days,ser,900,330)+'<div class="legend">'+legend+'</div>';
+  }
+  h+='</div>';
+  // tableau enquêteurs
+  h+='<div class="sec" id="sec-enqueteurs"><div class="secHead"><h2>Point par enquêteur</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sec-enqueteurs\',\'enqueteurs\',this)">📷 Image</button></div>';
+  if(d.enqueteurs.length){
+   h+='<div class="scroll"><table><thead><tr><th>Enquêteur</th>'+d.forms.map(function(f){return '<th class="n">'+FORM_LBL[f]+'</th>';}).join('')+'<th class="n">Total</th><th class="n">Objectif</th><th class="n">Attendu</th><th class="n">Écart</th><th style="min-width:110px">Avancement</th><th>Statut</th><th>Rythme / jour</th><th>Dernière saisie</th></tr></thead><tbody>';
+   d.enqueteurs.forEach(function(e){
+    var st=statusOf(e),pc=e.pct;
+    h+='<tr><td><b>'+esc(e.name)+'</b>'+(e.inscrit?' <small style="color:#6b7280">N° '+esc(e.numero)+(e.nbCentres?' · '+e.nbCentres+' centre'+(e.nbCentres>1?'s':''):'')+'</small>':' <small style="color:#c0392b">non inscrit</small>')+'</td>'+d.forms.map(function(f){var r=e.byForm[f]||0,o=e.objByForm[f];return '<td class="n">'+num(r)+(o!=null?' <span style="color:#9aa3ad">/ '+num(o)+'</span>':'')+'</td>';}).join('')+
+     '<td class="n"><b>'+num(e.total)+'</b></td><td class="n">'+(e.objectif!=null?num(e.objectif):'—')+'</td><td class="n">'+(e.attendu!=null?num(e.attendu,1):'—')+'</td>'+
+     '<td class="n" style="color:'+(e.ecart==null?'#6b7280':e.ecart>=0?'#1a7f4b':'#c0392b')+'">'+(e.ecart==null?'—':(e.ecart>0?'+':'')+num(e.ecart,1))+'</td>'+
+     '<td>'+(pc!=null?bar(pc,barColor(pc))+'<small>'+num(pc,1)+' %</small>':'—')+'</td><td><span class="pill '+st[0]+'">'+st[1]+'</span></td>'+
+     '<td class="n">'+(e.rythmeReel!=null?num(e.rythmeReel,1):'—')+(e.rythmeRequis!=null?' <span style="color:#9aa3ad">(requis '+num(e.rythmeRequis,1)+')</span>':'')+'</td><td>'+(e.last?frDate(e.last):'—')+'</td></tr>';
+    if((e.centresDetail||[]).length){
+     h+='<tr><td colspan="'+(d.forms.length+9)+'" style="background:#fafbfc;padding:6px 10px 12px"><small style="color:#6b7280">Centres faits par '+esc(e.name)+' ('+e.centresDetail.length+') — objectif '+num(e.objectif)+' = '+num(e.objectif/Math.max(1,e.nbCentres))+' × '+Math.max(1,e.nbCentres)+'</small><table style="margin-top:4px">'+
+      e.centresDetail.map(function(c){var cs=d.forms.map(function(f){var x=c.cibles[f];return x?'<td class="n">'+FORM_LBL[f]+' '+num(x.valides)+' <span style="color:#9aa3ad">/ '+num(x.quota)+'</span></td>':'';}).join('');
+       return '<tr><td>'+esc(c.centre)+'</td>'+cs+'<td style="min-width:90px">'+bar(c.pct,barColor(c.pct))+'</td><td class="n">'+num(c.pct,1)+' %</td><td><span class="pill '+(c.complet?'p-ok':'p-warn')+'">'+(c.complet?'Score du centre atteint':'En cours · centre '+num(c.centrePct,1)+' %')+'</span></td></tr>';}).join('')+'</table></td></tr>';
+    }
+   });
+   h+='<tr style="font-weight:700;background:#fafbfc"><td>Ensemble</td>'+d.forms.map(function(f){var x=t.byForm[f];return '<td class="n">'+num(x.realise)+(x.objectif?' / '+num(x.objectif):'')+'</td>';}).join('')+'<td class="n">'+num(t.realise)+'</td><td class="n">'+(t.objectif?num(t.objectif):'—')+'</td><td class="n">'+(t.objectif&&d.totalDays?num(t.attendu,1):'—')+'</td><td></td><td colspan="4"></td></tr>';
+   h+='</tbody></table></div><p class="hint" style="margin-top:8px">« Objectif » = quota d\'un centre × nombre de centres faits par l\'enquêteur (au moins 1). « Attendu » = objectif × jours écoulés ÷ durée de l\'activité. « Rythme requis » = ce qui reste à collecter ÷ jours restants.</p>';
+  }else h+='<div class="empty">Aucun enquêteur pour le moment.</div>';
+  h+='</div>';
+  // paiement
+  var pm=d.paiement||{};
+  h+='<div class="sec" id="sec-paiement"><div class="secHead"><h2>💰 Paiement des enquêteurs (per diem)</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sec-paiement\',\'paiement\',this)">📷 Image</button></div>';
+  h+=centresHtml(d.centresStats);
+  h+=payKpis(d);
+  if(pm.defini&&pm.mode==='centre'){
+   h+='<div class="kpis"><div class="kpi"><b>'+num(pm.montantCentre)+'</b><span>Montant d\'un centre complet (FCFA)</span></div><div class="kpi"><b>'+Object.keys(pm.quotas).map(function(k){return pm.quotas[k]+' '+(FORM_LBL[k]||k);}).join(' + ')+'</b><span>Quota par centre</span></div><div class="kpi"><b>'+num(pm.totalDu)+'</b><span>Total dû selon le réalisé (FCFA)</span></div><div class="kpi"><b>'+num(pm.centresComplets)+' / '+num(pm.centresTouches)+(pm.nbCentresPrevus?' sur '+num(pm.nbCentresPrevus):'')+'</b><span>Centres complets / enquêtés'+(pm.nbCentresPrevus?' / prévus':'')+'</span></div>'+(pm.nbCentresPrevus?'<div class="kpi"><b>'+num(pm.budgetPrevu)+'</b><span>Budget prévu si tous les centres sont faits (FCFA)</span></div>':'')+'</div>';
+   h+='<div class="scroll"><table><thead><tr><th>N°</th><th>Enquêteur</th><th class="n">Téléphones</th><th class="n">Centres enquêtés</th><th class="n">Questionnaires retenus</th><th class="n">Montant à payer (FCFA)</th>'+payHead(d)+'</tr></thead><tbody>';
+   d.enqueteurs.filter(function(e){return e.inscrit;}).slice().sort(function(a,b){return String(a.numero).localeCompare(String(b.numero),'fr',{numeric:true});}).forEach(function(e){
+    h+='<tr><td>'+esc(e.numero)+'</td><td><b>'+esc(e.name)+'</b> <small style="color:#6b7280">'+esc(e.nom)+'</small>'+((e.centresDetail||[]).length?'<br><small style="color:#6b7280">'+e.centresDetail.map(function(c){return esc(c.centre)+' ('+num(c.montant)+')'+(c.complet?' ✅':'');}).join(' · ')+'</small>':'')+'</td><td class="n">'+num(e.nbAppareils||0)+'</td><td class="n">'+num(e.nbCentres||0)+'</td><td class="n">'+num(e.retenu)+'</td><td class="n"><b>'+num(e.aPayer)+'</b></td>'+payCells(d,e)+'</tr>';
+   });
+   h+='<tr style="font-weight:700;background:#fafbfc"><td colspan="5">Total à payer</td><td class="n">'+num(pm.totalDu)+'</td>'+payTotal(d)+'</tr></tbody></table></div><p class="hint" style="margin-top:8px">Chaque centre enquêté rapporte le montant du centre s\'il atteint le quota de chaque cible, au prorata sinon. Au-delà du quota, le surplus n\'est pas payé. Seuls les questionnaires validés comptent.</p>';
+  } else if(!pm.defini){h+='<div class="empty">'+(pm.montant==null?'Montant total à payer non renseigné.':'Définissez l\'objectif par enquêteur et vérifiez qu\'au moins un enquêteur est inscrit.')+' Renseignez-les dans l\'onglet Configuration.</div>';}
+  else{
+   h+='<div class="kpis"><div class="kpi"><b>'+num(pm.montant)+'</b><span>Montant total à payer (FCFA)</span></div><div class="kpi"><b>'+num(pm.partParEnq)+'</b><span>Part par enquêteur si objectif atteint ('+pm.nbInscrits+' inscrits)</span></div><div class="kpi"><b>'+num(pm.tarif,2)+'</b><span>Tarif par questionnaire (FCFA)</span></div><div class="kpi"><b>'+num(pm.totalDu)+'</b><span>Total dû selon le réalisé</span></div><div class="kpi"><b>'+num(pm.reste)+'</b><span>Reste non versé (objectifs non atteints)</span></div></div>';
+   h+='<div class="scroll"><table><thead><tr><th>N°</th><th>Enquêteur</th><th class="n">Téléphones</th><th class="n">Questionnaires retenus</th><th class="n">Objectif</th><th style="min-width:110px">Taux</th><th class="n">Montant à payer (FCFA)</th>'+payHead(d)+'</tr></thead><tbody>';
+   d.enqueteurs.filter(function(e){return e.inscrit;}).slice().sort(function(a,b){return String(a.numero).localeCompare(String(b.numero),'fr',{numeric:true});}).forEach(function(e){
+    h+='<tr><td>'+esc(e.numero)+'</td><td><b>'+esc(e.name)+'</b> <small style="color:#6b7280">'+esc(e.nom)+'</small></td><td class="n">'+num(e.nbAppareils||0)+'</td><td class="n">'+num(e.retenu)+'</td><td class="n">'+num(pm.objectifParEnq)+'</td><td>'+bar(e.pctPaye,barColor(e.pctPaye))+'<small>'+num(e.pctPaye,1)+' %</small></td><td class="n"><b>'+num(e.aPayer)+'</b></td>'+payCells(d,e)+'</tr>';
+   });
+   h+='<tr style="font-weight:700;background:#fafbfc"><td colspan="6">Total à payer</td><td class="n">'+num(pm.totalDu)+'</td>'+payTotal(d)+'</tr></tbody></table></div><p class="hint" style="margin-top:8px">Montant à payer = tarif par questionnaire × questionnaires réalisés par l\'enquêteur (plafonnés à l\'objectif de chaque cible). Un enquêteur qui atteint son objectif perçoit sa part complète ; sinon, sa part est réduite au prorata.</p>';
+  }
+  h+='</div>';
+  // personnel
+  var p=d.personnel;
+  h+='<div class="sec" id="sec-personnel"><div class="secHead"><h2>Point du personnel</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sec-personnel\',\'personnel\',this)">📷 Image</button></div>';
+  if(!p.defini&&!p.repondu){h+='<div class="empty">Effectif du personnel non renseigné et aucune réponse du personnel sur la période.'+(me.level==='admin'?' Renseignez-le dans l\'onglet Configuration.':hasEff()?' Renseignez-le dans l\'onglet Effectif.':'')+'</div>';}
+  else{
+   h+='<div class="kpis"><div class="kpi"><b>'+(p.defini?num(p.effectif):'—')+'</b><span>Effectif du personnel</span></div><div class="kpi"><b>'+num(p.repondu)+'</b><span>Ont répondu</span></div><div class="kpi"><b>'+(p.defini?num(Math.max(0,p.effectif-p.repondu)):'—')+'</b><span>Restent à enquêter</span></div><div class="kpi"><b>'+(p.taux!=null?num(p.taux,1)+' %':'—')+'</b><span>Taux de participation</span></div></div>';
+   if(p.taux!=null)h+=bar(p.taux,barColor(p.taux));
+   if(p.structures.length){
+    h+='<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Structure</th><th class="n">Effectif</th><th class="n">Réponses</th><th class="n">Reste</th><th style="min-width:120px">Participation</th></tr></thead><tbody>'+
+     p.structures.map(function(s){return '<tr><td>'+esc(s.structure)+'</td><td class="n">'+num(s.effectif)+'</td><td class="n">'+num(s.repondu)+'</td><td class="n">'+num(Math.max(0,s.effectif-s.repondu))+'</td><td>'+(s.taux!=null?bar(s.taux,barColor(s.taux))+'<small>'+num(s.taux,1)+' %</small>':'—')+'</td></tr>';}).join('')+
+     (p.autres?'<tr><td><i>Autres structures (non listées)</i></td><td class="n">—</td><td class="n">'+num(p.autres)+'</td><td class="n">—</td><td></td></tr>':'')+'</tbody></table></div>';
+   }
+  }
+  if(p.soumis&&p.soumis.length){
+   h+='<div class="box" style="margin-top:12px"><h2>Centres ayant soumis</h2><p class="hint"><b>'+num(p.nbStructuresSoumis)+'</b> centre(s) / structure(s) ont soumis au moins un questionnaire du personnel, pour un total de <b>'+num(p.repondu)+'</b> questionnaire(s) sur la période.</p>'+
+    '<div class="scroll"><table><thead><tr><th>#</th><th>Centre / structure</th><th class="n">Questionnaires soumis</th><th class="n">Effectif attendu</th><th>Participation</th></tr></thead><tbody>'+
+    p.soumis.map(function(x,i){var tx=(x.effectif>0)?Math.round(x.soumis/x.effectif*1000)/10:null;return '<tr><td>'+(i+1)+'</td><td>'+esc(x.structure)+(x.listee?'':' <small style="color:#6b7280">(non listée)</small>')+'</td><td class="n"><b>'+num(x.soumis)+'</b></td><td class="n">'+(x.effectif!=null?num(x.effectif):'—')+'</td><td>'+(tx!=null?bar(tx,barColor(tx))+'<small>'+num(tx,1)+' %</small>':'—')+'</td></tr>';}).join('')+
+    '<tr style="font-weight:700;background:#fafbfc"><td></td><td>Ensemble</td><td class="n">'+num(p.repondu)+'</td><td class="n">'+(p.defini?num(p.effectif):'—')+'</td><td></td></tr></tbody></table></div></div>';
+  }
+  h+='</div><div class="foot">Généré le '+frDT(d.generatedAt)+' · Suivi de la collecte</div>';
+  $('report').innerHTML=h;
+ }
+
+ /* ---------- Données par téléphone (administrateur) : une fiche par téléphone, exportable en image ---------- */
+ var ptFilter='';
+ function ptStatut(e,ap){var L=(telData&&telData.appareils)||[],st='';L.forEach(function(x){if(String(x.enqId)===String(e.id)&&ap.code&&x.code===ap.code)st=x.statut;});return st;}
+ function drawPT(){
+  var box=$('v-pt');if(!data){box.innerHTML='<div class="empty">Chargement…</div>';return;}
+  var list=data.enqueteurs||[],fk=data.forms||[],cards=[],tot={tel:0,recus:0,valid:0,rej:0};
+  list.forEach(function(e){(e.appareils||[]).forEach(function(ap,i){cards.push({e:e,ap:ap});tot.tel++;tot.recus+=ap.total||0;tot.valid+=ap.valid||0;tot.rej+=ap.rej||0;});});
+  var h='<h1>Données par téléphone</h1><p class="sub">'+esc(data.activity.name)+' · Situation au '+frDT(data.generatedAt)+'</p>';
+  h+='<div class="box no-export"><p class="hint">Chaque fiche regroupe <b>uniquement ce que ce téléphone a collecté</b> (et non le total du compte de l\'enquêteur). Le bouton <b>📷 Image</b> d\'une fiche l\'enregistre en PNG pour la partager ou l\'archiver.</p><div class="row"><select id="ptSel" onchange="ptFilter=this.value;drawPT()"><option value="">Tous les enquêteurs ('+cards.length+' téléphones)</option>'+list.filter(function(e){return (e.appareils||[]).length;}).map(function(e){var k=e.key||e.id||e.name;return '<option value="'+esc(k)+'"'+(ptFilter===k?' selected':'')+'>'+esc((e.numero?'N° '+e.numero+' · ':'')+e.name+' '+(e.nom||''))+' ('+e.appareils.length+')</option>';}).join('')+'</select></div></div>';
+  h+='<div class="kpis"><div class="kpi"><b>'+num(tot.tel)+'</b><span>Téléphones utilisés</span></div><div class="kpi"><b>'+num(tot.recus)+'</b><span>Questionnaires reçus</span></div><div class="kpi"><b>'+num(tot.valid)+'</b><span>Validés</span></div><div class="kpi"><b>'+num(tot.rej)+'</b><span>Rejetés</span></div></div>';
+  var shown=0;
+  cards.forEach(function(c,idx){
+   var e=c.e,ap=c.ap,k=e.key||e.id||e.name;if(ptFilter&&ptFilter!==k)return;shown++;
+   var st=ptStatut(e,ap),stH=st?'<span class="pill '+(st==='AUTORISE'?'p-ok':st==='ATTENTE'?'p-warn':'p-bad')+'">'+(st==='AUTORISE'?'Autorisé':st==='ATTENTE'?'En attente':'Refusé')+'</span>':'';
+   var cen=(e.appareilsCentres||[]).filter(function(x){return (x.n||0)===(ap.n||0)&&(x.code||'')===(ap.code||'');});
+   var td=ap.today||{total:0,valid:0,rej:0},bf=ap.byForm||{};
+   var id='pt_'+idx,lab='Tel'+(ap.n||0)+'_'+slug((e.numero||'')+'_'+e.name+'_'+(e.nom||''));
+   h+='<div class="box" id="'+id+'" style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap"><div><h2 style="margin:0">'+telLbl(ap.n,ap.code)+' '+stH+'</h2>'+
+    '<p class="hint" style="margin:6px 0 0"><b>Compte :</b> N° '+esc(e.numero||'—')+' · <b>Utilisateur :</b> '+esc(e.name)+' '+esc(e.nom||'')+'</p></div>'+
+    '<button class="alt no-export" onclick="exportSectionImg(\''+id+'\',\''+lab+'\',this)">📷 Image</button></div>'+
+    '<div class="kpis"><div class="kpi"><b>'+num(ap.total)+'</b><span>Reçus (ce téléphone)</span></div><div class="kpi"><b>'+num(ap.valid)+'</b><span>Validés</span></div><div class="kpi"><b>'+num(ap.rej)+'</b><span>Rejetés</span></div><div class="kpi"><b>'+num(td.valid)+'</b><span>Validés aujourd\'hui</span></div></div>'+
+    '<p class="hint">Première saisie : '+(ap.first?frHMS(ap.first):'—')+' · Dernière saisie : '+(ap.last?frHMS(ap.last):'—')+'</p>'+
+    '<div class="scroll"><table><thead><tr><th>Cible</th><th class="n">Reçus</th><th class="n">Validés</th><th class="n">Rejetés</th></tr></thead><tbody>'+
+    (fk.map(function(f){var x=bf[f];return x?'<tr><td>'+esc(FORM_LBL[f]||f)+'</td><td class="n">'+num(x.total)+'</td><td class="n">'+num(x.valid)+'</td><td class="n">'+(x.rej?'<span class="pill p-bad">'+num(x.rej)+'</span>':'0')+'</td></tr>':'';}).join('')||'<tr><td colspan="4" class="empty">Aucune réponse.</td></tr>')+'</tbody></table></div>'+
+    '<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Centre</th>'+fk.map(function(f){return '<th class="n">'+esc(FORM_LBL[f]||f)+'<br><small>validés / reçus</small></th>';}).join('')+'</tr></thead><tbody>'+
+    (cen.length?cen.map(function(x){return '<tr><td>'+esc(x.centre)+'</td>'+fk.map(function(f){var q=(x.cibles||{})[f];return '<td class="n">'+(q?num(q.valid)+' / '+num(q.total)+(q.rej?' <span class="pill p-bad">'+num(q.rej)+'</span>':''):'—')+'</td>';}).join('')+'</tr>';}).join(''):'<tr><td colspan="'+(1+fk.length)+'" class="empty">Aucun centre renseigné.</td></tr>')+'</tbody></table></div></div>';
+  });
+  if(!shown)h+='<div class="box"><div class="empty">Aucun téléphone n\'a encore envoyé de réponse.</div></div>';
+  box.innerHTML=h;
+ }
+
+ /* ---------- Satisfaction et description de la population (temps réel, par activité) ---------- */
+ var sat=null;
+ var SAT_LBL={usagers:'Usagers',personnels:'Personnel soignant',cogecs:'COGECS',personnel:'Personnel',communaute:'Communauté'};
+ function satColor(p){return p>=85?'#1a7f4b':p>=70?'#2e86c1':p>=50?'#e69f1b':'#c0392b';}
+ function satAppr(p){return p==null?'—':p>=85?'Très satisfaisant':p>=70?'Satisfaisant':p>=50?'Moyennement satisfaisant':'Insatisfaisant';}
+ function satCell(p){return p==null?'—':'<b>'+num(p,1)+' %</b>'+bar(p,satColor(p))+'<small style="color:#6b7280">'+satAppr(p)+'</small>';}
+ function loadSat(){
+  var box=$('v-sat');if(!cur){box.innerHTML='<div class="empty">Choisissez une activité.</div>';return;}
+  if(sat){drawSat();return;}
+  box.innerHTML='<div class="empty">Calcul de la satisfaction en cours…</div>';
+  api('suiviSatisfaction',{actId:cur}).then(function(r){sat=r;err('');if(view==='sat')drawSat();}).catch(function(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';});
+ }
+ function mergeCnt(list,key){var o={};list.forEach(function(x){var m=(x&&x[key])||{};Object.keys(m).forEach(function(k){o[k]=(o[k]||0)+m[k];});});return o;}
+ function distBox(title,obj){
+  var ks=Object.keys(obj||{}),tot=ks.reduce(function(a,k){return a+obj[k];},0);if(!tot)return '';
+  ks.sort(function(a,b){return obj[b]-obj[a];});ks=ks.slice(0,12);
+  try{
+   var spec={kind:'bar',horizontal:true,labels:ks.map(function(k){return k+' ('+obj[k]+')';}),values:ks.map(function(k){return Math.round(obj[k]/tot*1000)/10;}),mean:null,max:100};
+   var im=RapportDoc.chartImage(spec,640);
+   return '<div class="box" style="margin-top:10px"><h3 style="margin:0 0 6px;font-size:.95rem">'+esc(title)+' <small style="color:#6b7280">(n = '+num(tot)+')</small></h3><img src="'+im.url+'" alt="" style="max-width:100%;height:auto"><div><a class="no-export" download="'+slug(title)+'.png" href="'+im.url+'">⬇️ PNG</a></div></div>';
+  }catch(e){}
+  return '<div class="box" style="margin-top:10px"><h3 style="margin:0 0 6px;font-size:.95rem">'+esc(title)+'</h3><table><tbody>'+ks.map(function(k){var pc=obj[k]/tot*100;return '<tr><td>'+esc(k)+'</td><td class="n">'+num(obj[k])+'</td><td style="min-width:120px">'+bar(pc,'#0f4c81')+'<small>'+num(pc,1)+' %</small></td></tr>';}).join('')+'</tbody></table></div>';
+ }
+ /* Les figures du rapport Word (mêmes graphiques, même numérotation), calculées sur les données de l'activité */
+ function satFigures(r){
+  try{
+   var yr=String(new Date(r.generatedAt||Date.now()).getFullYear()),res;
+   if(r.level==='hopital')res=RapportHosp.build(r,{nomHopital:r.hopital||'',edition:yr,statut:'brouillon'});
+   else res=RapportZone.build(r,{zone:r.zone||'',nomZone:r.zone||'',edition:yr,statut:'brouillon'});
+   var ch=res.model.blocks.filter(function(x){return x.t==='chart';});
+   if(!ch.length)return '<div class="empty">Aucune figure disponible : pas encore assez de réponses.</div>';
+   function card(x){var im=RapportDoc.chartImage(x.spec,900);return '<div class="box" style="margin-top:10px"><img src="'+im.url+'" alt="" style="max-width:100%;height:auto"><div style="font-size:.82rem;color:#374151;margin-top:4px"><b>Figure '+x.no+' :</b> '+esc(x.caption)+' <a class="no-export" style="margin-left:8px" download="figure_'+x.no+'.png" href="'+im.url+'">⬇️ PNG</a></div></div>';}
+   var main=ch.filter(function(x){return !/, commune d/i.test(x.caption);}),com=ch.filter(function(x){return /, commune d/i.test(x.caption);});
+   return main.map(card).join('')+(com.length?'<details style="margin-top:10px"><summary><b>Graphiques par commune ('+com.length+')</b></summary>'+com.map(card).join('')+'</details>':'');
+  }catch(e){return '<div class="empty">Graphiques indisponibles : '+esc(e.message)+'</div>';}
+ }
+ function demoBlock(lbl,n,ageMoy,parts){
+  var h='<div class="sec"><div class="secHead"><h2>'+esc(lbl)+' — description de la population</h2></div><p class="hint"><b>'+num(n)+'</b> répondant(s)'+(ageMoy!=null?' · âge moyen <b>'+num(ageMoy,1)+' ans</b>':'')+'</p>';
+  var b=parts.map(function(x){return distBox(x[0],x[1]);}).join('');
+  return h+(b||'<div class="empty">Pas encore de réponse.</div>')+'</div>';
+ }
+ function ageMoyenne(list){var s=0,w=0;list.forEach(function(x){if(x&&x.ageMoy!=null&&x.n){s+=x.ageMoy*x.n;w+=x.n;}});return w?s/w:null;}
+ function drawSat(){
+  var box=$('v-sat'),r=sat;if(!r){box.innerHTML='<div class="empty">Chargement…</div>';return;}
+  var h='<h1>Satisfaction et population enquêtée</h1><p class="sub">'+esc(r.activity.name)+' · calculé en temps réel au '+frDT(r.generatedAt)+'</p>';
+  h+='<div class="box no-export"><div class="row"><button class="alt" onclick="sat=null;loadSat()">↻ Recalculer</button><button class="alt" onclick="exportSectionImg(\'v-sat\',\'satisfaction\',this)">📷 Image de la page</button></div><p class="hint">Mêmes calculs que le rapport : score par domaine (0 à 100 %), moyenne par cible puis moyenne des cibles. Barème : très satisfaisant ≥ 85 % · satisfaisant 70–84,9 % · moyennement satisfaisant 50–69,9 % · insatisfaisant &lt; 50 %.</p></div>';
+  if(r.level==='hopital'){
+   var ks=['usagers','personnel','communaute'],C=r.cibles||{},tn=ks.reduce(function(a,k){return a+((C[k]&&C[k].n)||0);},0);
+   h+='<div class="sec" id="sat-glob"><div class="secHead"><h2>Satisfaction globale — '+esc(r.hopital||'hôpital')+'</h2></div><div class="kpis"><div class="kpi"><b>'+(r.combined!=null?num(r.combined,1)+' %':'—')+'</b><span>Score global (moyenne des cibles)</span></div><div class="kpi"><b>'+num(tn)+'</b><span>Questionnaires analysés</span></div></div>'+
+    '<div class="scroll"><table><thead><tr><th>Cible</th><th class="n">Réponses</th><th style="min-width:170px">Satisfaction</th></tr></thead><tbody>'+ks.map(function(k){var x=C[k];return '<tr><td>'+SAT_LBL[k]+'</td><td class="n">'+num(x?x.n:0)+'</td><td>'+satCell(x&&x.all?x.all.o:null)+'</td></tr>';}).join('')+'</tbody></table></div></div>'
+   h+='<div class="sec" id="sat-figs"><div class="secHead"><h2>📊 Graphiques du rapport</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sat-figs\',\'satisfaction_graphiques\',this)">📷 Image</button></div>'+satFigures(r)+'</div>';
+   ks.forEach(function(k){var x=C[k];if(!x||!x.n)return;
+    h+='<div class="sec" id="sat-'+k+'"><div class="secHead"><h2>'+SAT_LBL[k]+' — satisfaction par rubrique</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sat-'+k+'\',\'satisfaction_'+k+'\',this)">📷 Image</button></div>'+
+     '<div class="scroll"><table><thead><tr><th>Rubrique</th><th style="min-width:170px">Satisfaction</th></tr></thead><tbody>'+(x.cats||[]).map(function(n){return '<tr><td>'+esc(n)+'</td><td>'+satCell((x.all.cats||{})[n])+'</td></tr>';}).join('')+'</tbody></table></div>'+
+     (k==='usagers'&&x.hospitalise&&x.ambulatoire?'<p class="hint">Hospitalisés ('+num(x.hospitalise.n)+') : <b>'+(x.hospitalise.o!=null?num(x.hospitalise.o,1)+' %':'—')+'</b> · Ambulatoires ('+num(x.ambulatoire.n)+') : <b>'+(x.ambulatoire.o!=null?num(x.ambulatoire.o,1)+' %':'—')+'</b></p>':'')+
+     demoBlock(SAT_LBL[k],x.demo?x.demo.n:0,x.demo?x.demo.ageMoy:null,[['Sexe',(x.demo||{}).sexe],['Tranche d\'âge',(x.demo||{}).age],['Profession',(x.demo||{}).profession],['Niveau d\'instruction',(x.demo||{}).instruction],['Provenance',(x.demo||{}).provenance]])+'</div>';});
+  }else{
+   var ks=['usagers','personnels','cogecs'],Z=(r.main&&r.main.zone)||{},N=(r.main&&r.main.n)||{},tn=ks.reduce(function(a,k){return a+(N[k]||0);},0),D=r.domains||{};
+   h+='<div class="sec" id="sat-glob"><div class="secHead"><h2>Satisfaction globale — '+esc(r.zone||r.activity.cible||'zone')+'</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sat-glob\',\'satisfaction_globale\',this)">📷 Image</button></div><div class="kpis"><div class="kpi"><b>'+(Z.combined!=null?num(Z.combined,1)+' %':'—')+'</b><span>Score global (moyenne des cibles)</span></div><div class="kpi"><b>'+num(tn)+'</b><span>Questionnaires analysés</span></div><div class="kpi"><b>'+num((r.communes||[]).length)+'</b><span>Communes couvertes</span></div></div>'+
+    '<div class="scroll"><table><thead><tr><th>Cible</th><th class="n">Réponses</th><th style="min-width:170px">Satisfaction</th></tr></thead><tbody>'+ks.map(function(k){return '<tr><td>'+SAT_LBL[k]+'</td><td class="n">'+num(N[k]||0)+'</td><td>'+satCell(Z[k]?Z[k].o:null)+'</td></tr>';}).join('')+'</tbody></table></div></div>'
+   h+='<div class="sec" id="sat-figs"><div class="secHead"><h2>📊 Graphiques du rapport</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sat-figs\',\'satisfaction_graphiques\',this)">📷 Image</button></div>'+satFigures(r)+'</div>';
+   ks.forEach(function(k){if(!N[k])return;
+    h+='<div class="sec" id="sat-'+k+'"><div class="secHead"><h2>'+SAT_LBL[k]+' — satisfaction par domaine</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sat-'+k+'\',\'satisfaction_'+k+'\',this)">📷 Image</button></div>'+
+     '<div class="scroll"><table><thead><tr><th>Domaine</th><th style="min-width:170px">Satisfaction</th></tr></thead><tbody>'+(D[k]||[]).map(function(n){return '<tr><td>'+esc(n)+'</td><td>'+satCell((Z[k].d||{})[n])+'</td></tr>';}).join('')+'</tbody></table></div>'+
+     (function(){var dm=(r.demo||{})[k]||{},L=Object.keys(dm).map(function(c){return dm[c];});
+      return demoBlock(SAT_LBL[k],N[k],ageMoyenne(L),[['Sexe',mergeCnt(L,'sexe')],['Tranche d\'âge',mergeCnt(L,'age')],['Niveau de scolarité',mergeCnt(L,'scolarite')],['Profession',mergeCnt(L,'profession')]]);})()+'</div>';});
+   var bc=r.main.byCommune||{},cl=(r.communes||[]);
+   if(cl.length)h+='<div class="sec" id="sat-com"><div class="secHead"><h2>Satisfaction par commune</h2><button class="alt no-export secImgBtn" onclick="exportSectionImg(\'sat-com\',\'satisfaction_communes\',this)">📷 Image</button></div><div class="scroll"><table><thead><tr><th>Commune</th>'+ks.map(function(k){return '<th class="n">'+SAT_LBL[k]+'</th>';}).join('')+'<th style="min-width:150px">Toutes cibles</th></tr></thead><tbody>'+cl.map(function(c){var x=bc[c]||{};return '<tr><td>'+esc(c)+'</td>'+ks.map(function(k){return '<td class="n">'+(x[k]&&x[k].n?num(x[k].n)+'<br><small>'+(x[k].o!=null?num(x[k].o,1)+' %':'—')+'</small>':'—')+'</td>';}).join('')+'<td>'+satCell(x.combined)+'</td></tr>';}).join('')+'</tbody></table></div></div>';
+  }
+  h+='<div class="foot">Généré le '+frDT(r.generatedAt)+' · Satisfaction en temps réel</div>';
+  box.innerHTML=h;
+ }
+
+ /* ---------- Export en image ---------- */
+ function ignoreForCapture(el){return el&&el.classList&&el.classList.contains('no-export');}
+ function exportPng(share){
+  if(!data){toast('Rien à exporter');return;}
+  if(typeof html2canvas==='undefined'){err("Bibliothèque d'export non chargée (connexion Internet requise).");return;}
+  var btn=share?$('shBtn'):$('expBtn'),old=btn.textContent;btn.disabled=true;btn.textContent='Création de l\'image…';
+  html2canvas($('report'),{scale:2,backgroundColor:'#ffffff',useCORS:true,windowWidth:1100,ignoreElements:ignoreForCapture}).then(function(c){
+   c.toBlob(function(b){
+    btn.disabled=false;btn.textContent=old;
+    var name='Suivi_'+slug(data.activity.name)+'_'+data.generatedAt.slice(0,10)+'.png';
+    if(share){try{var f=new File([b],name,{type:'image/png'});if(navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Suivi de la collecte — '+data.activity.name}).catch(function(){});return;}}catch(e){}}
+    saveBlob(b,name);toast('Image enregistrée');
+   },'image/png');
+  }).catch(function(e){btn.disabled=false;btn.textContent=old;err('Export impossible : '+(e&&e.message||e));});
+ }
+ /* Export d'une seule section du suivi (image indépendante, prête à partager) */
+ /* v47 : niveau de paiement des enquêteurs (visible pour l'administrateur) */
+function payOn(d){return d&&d.paiement&&d.paiement.totalPaye!=null;}
+function payHead(d){return payOn(d)?'<th>Paiement</th><th class="n">Montant payé (FCFA)</th>':'';}
+function payCells(d,e){
+ if(!payOn(d))return '';
+ if(e.paye){var dt=e.datePaye?new Date(e.datePaye).toLocaleDateString('fr-FR'):'';return '<td><span style="color:#0a7d33;font-weight:600">✅ Payé</span>'+(dt?'<br><small style="color:#6b7280">'+dt+'</small>':'')+'</td><td class="n"><b>'+num(e.montantPaye)+'</b></td>';}
+ if(e.partiel)return '<td><span style="color:#b26a00;font-weight:600">🟠 Partiel</span><br><small style="color:#6b7280">'+num(e.nbCentresPayes)+' / '+num(e.nbCentresTotal)+' centres</small></td><td class="n"><b>'+num(e.montantPaye)+'</b></td>';
+ return '<td><span style="color:#b42318;font-weight:600">⏳ Pas encore payé</span></td><td class="n">0</td>';
+}
+function payTotal(d){return payOn(d)?'<td>'+num(d.paiement.nbPayes)+' payé(s)</td><td class="n"><b>'+num(d.paiement.totalPaye)+'</b></td>':'';}
+function payKpis(d){
+ if(!payOn(d))return '';var p=d.paiement;
+ return '<div class="kpis"><div class="kpi"><b>'+num(p.totalPaye)+'</b><span>Déjà payé (FCFA)</span></div><div class="kpi"><b>'+num(p.resteAPayer)+'</b><span>Reste à payer (FCFA)</span></div><div class="kpi"><b>'+num(p.nbPayes)+'</b><span>Enquêteurs payés</span></div><div class="kpi"><b>'+num(p.nbNonPayes)+'</b><span>Enquêteurs pas encore payés</span></div></div>';
+}
+function exportSectionImg(id,label,btn){
+  if(!data){toast('Rien à exporter');return;}
+  var el=$(id);
+  if(!el){toast('Section introuvable');return;}
+  if(typeof html2canvas==='undefined'){err("Bibliothèque d'export non chargée (connexion Internet requise).");return;}
+  var old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='…';}
+  html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,windowWidth:1100,ignoreElements:ignoreForCapture}).then(function(c){
+   c.toBlob(function(b){
+    if(btn){btn.disabled=false;btn.textContent=old;}
+    var name='Suivi_'+slug(data.activity.name)+'_'+label+'_'+data.generatedAt.slice(0,10)+'.png';
+    saveBlob(b,name);toast('Image enregistrée');
+   },'image/png');
+  }).catch(function(e){if(btn){btn.disabled=false;btn.textContent=old;}err('Export impossible : '+(e&&e.message||e));});
+ }
+
+ /* ---------- Configuration ---------- */
+ var st={assigned:{},enqs:[],objGlobal:{},montant:'',dureeMin:'',intervalleMin:'',tailleCentre:'',plafonds:{},quotas:{},montantCentre:'',nbCentres:'',effTotal:'',effRows:[],forms:[],sups:[],accts:[]};
+ function isAdm(){return me&&me.level==='admin';}
+ function loadConf(){
+  $('v-conf').innerHTML='<div class="box"><div class="empty">Chargement…</div></div>';
+  api('suiviConfig',{actId:cur}).then(function(r){
+   cfg=r;st.forms=r.forms||[];st.sups=r.supervisors||[];st.assigned={};(r.assigned||[]).forEach(function(u){st.assigned[u]=1;});
+   st.enqs=r.enqueteurs||[];st.objGlobal={};Object.keys(r.objGlobal||{}).forEach(function(f){st.objGlobal[f]=String(r.objGlobal[f]);});
+   st.montant=r.montant==null?'':String(r.montant);st.dureeMin=r.dureeMin?String(r.dureeMin):'';st.intervalleMin=r.intervalleMin?String(r.intervalleMin):'';st.tailleCentre=r.tailleCentre?String(r.tailleCentre):'';st.montantCentre=r.montantCentre?String(r.montantCentre):'';st.nbCentres=r.nbCentres?String(r.nbCentres):'';st.quotas={};Object.keys(r.quotas||{}).forEach(function(k){st.quotas[k]=String(r.quotas[k]);});st.plafonds={};Object.keys(r.plafonds||{}).forEach(function(k){st.plafonds[k]=String(r.plafonds[k]);});
+   var tot='',er=[];(r.effectifs||[]).forEach(function(e){if(!e.structure)tot=String(e.effectif);else er.push({structure:e.structure,effectif:String(e.effectif)});});
+   st.effTotal=tot;st.effRows=er;drawConf();
+  }).catch(function(e){$('v-conf').innerHTML='';err(e.message);});
+ }
+ function a_(){return acts.filter(function(a){return a.id===cur;})[0]||{};}
+ function drawConf(){
+  var a=a_(),h='',adm=isAdm();
+  if(adm){
+   h+='<div class="box"><h2>👤 Superviseurs de l\'activité « '+esc(a.name||'')+' »</h2><p class="hint">Un superviseur d\'activité ne voit que le suivi des activités qui lui sont affectées. Cochez ceux qui suivent cette activité. Les comptes (superviseur, observateur, comptable…) se créent et se gèrent uniquement dans la page <b>Comptes utilisateurs</b>.</p><div id="supList"></div></div>';
+  }
+  h+='<div class="box"><h2>👥 Enquêteurs inscrits ('+st.enqs.length+')</h2><p class="hint">Liste issue de l\'inscription : chaque enquêteur renseigne son nom, son prénom et son numéro d\'enquêteur à sa première connexion (après le scan du code QR de l\'activité). Elle se met à jour toute seule ; l\'objectif ci-dessous s\'applique automatiquement à chacun, y compris à ceux qui s\'inscriront plus tard.</p><div id="enqList"></div><div class="row"><button class="alt" onclick="loadConf()">🔄 Actualiser la liste</button></div></div>';
+  h+='<div class="box"><h2>🎯 Objectif : nombre de personnes à enquêter par cible</h2><p class="hint">Tous les enquêteurs ont <b>le même objectif</b>. Indiquez, pour chaque cible, le nombre de questionnaires attendu de <b>chaque</b> enquêteur sur toute la période de l\'activité.</p><div id="objTb"></div></div>';
+  if(a.level!=='hopital')h+='<div class="box"><h2>🏥 Quota et montant par centre</h2><p class="hint">Quota attendu <b>pour un centre</b>, par cible (ex. 60 usagers et 3 COGECS en zone sanitaire ; les valeurs peuvent être différentes pour une activité à l\'hôpital). Un enquêteur est payé pour chaque centre qu\'il enquête : le <b>montant d\'un centre</b> s\'il atteint le quota, au prorata sinon, et jamais au-delà du quota.</p>'+
+   st.forms.map(function(f){return '<label class="l" style="margin-top:8px">Quota par centre : '+esc(FORM_LBL[f]||f)+'</label><input data-q="'+f+'" inputmode="numeric" value="'+esc(st.quotas[f]||'')+'" placeholder="Ex. '+(f==='cogecs'?'3':'60')+'" style="max-width:200px">';}).join('')+
+   '<label class="l">Montant d\'un centre complet (FCFA)</label><input id="montantCentre" inputmode="numeric" value="'+esc(st.montantCentre)+'" placeholder="Ex. 10000" style="max-width:200px">'+
+   '<label class="l">Nombre total de centres à enquêter dans l\'activité (facultatif, pour le budget prévu)</label><input id="nbCentres" inputmode="numeric" value="'+esc(st.nbCentres)+'" placeholder="Ex. 120" style="max-width:200px"></div>';
+  h+='<div class="box"><h2>⏱️ Validation des questionnaires</h2><p class="hint">Seuls les questionnaires <b>Usagers</b> (zones sanitaires) et <b>Usagers / Communauté</b> (hôpitaux) peuvent être rejetés. Les autres questionnaires (COGECS…) ne sont <b>jamais rejetés</b>, quels que soient leur durée ou leur horaire. Un questionnaire rejeté est enregistré mais n\'est pas compté pour le gain de l\'enquêteur ; la liste précise (enquêteur, téléphone, début, fin, motif) est dans l\'onglet <b>🚫 Rejets</b>. Laissez vide ou 0 pour ne pas appliquer une règle.</p><div class="hint" style="background:#f3f7fb;border-radius:10px;padding:10px 12px;margin:10px 0"><b>Un compte, plusieurs téléphones.</b> Le contrôle se fait <b>téléphone par téléphone</b> : deux téléphones du même compte peuvent collecter en même temps (chevauchement ou quelques secondes d\'écart) sans rejet ; les règles 2 et 3 ne s\'appliquent qu\'entre deux questionnaires du <b>même</b> téléphone. Le tableau de bord additionne ensuite les résultats de tous les téléphones du compte.</div>'+
+   '<label class="l" for="dureeMin" style="margin-top:0">1. Durée minimale d\'un questionnaire (début → fin), en minutes — vérifiée sur chaque questionnaire</label><input id="dureeMin" inputmode="decimal" value="'+esc(st.dureeMin)+'" placeholder="Ex. 5" style="max-width:200px">'+
+   '<label class="l" for="intervalleMin">2. Intervalle minimal entre la fin d\'un questionnaire et le début du suivant, en minutes — <u>sur le même téléphone seulement</u></label><input id="intervalleMin" inputmode="decimal" value="'+esc(st.intervalleMin)+'" placeholder="Ex. 2" style="max-width:200px">'+
+   '<div class="l" style="margin-top:14px">3. Nombre maximal de questionnaires par jour — valeur définie par l\'administrateur pour chaque type de questionnaire, pour un même téléphone de l\'enquêteur, tous centres confondus. Quand un téléphone a atteint son maximum du jour, il ne peut plus compter pour aucun centre ; un second téléphone du même compte a son propre maximum. Vide ou 0 = pas de plafond.</div>'+
+   st.forms.filter(function(f){return f==='usagers'||f==='communaute';}).map(function(f){return '<label class="l" style="margin-top:8px">Maximum par jour : '+esc(FORM_LBL[f]||f)+'</label><input data-p="'+f+'" inputmode="numeric" value="'+esc(st.plafonds[f]||'')+'" placeholder="Ex. 40" style="max-width:200px">';}).join('')+'<div class="hint" id="plafPrev" style="margin-top:8px"></div></div>';
+  h+='<div class="box"><h2>💰 Montant total à payer</h2><p class="hint">Montant total prévu pour tous les enquêteurs de l\'activité (en FCFA). Il est réparti à parts égales entre les enquêteurs inscrits. Un enquêteur qui n\'atteint pas l\'objectif attendu perçoit son per diem au prorata du nombre de questionnaires réalisés.</p>'+
+   '<label class="l" for="montant" style="margin-top:0">Montant total à payer (FCFA)</label><input id="montant" inputmode="numeric" value="'+esc(st.montant)+'" placeholder="Ex. 1500000" style="max-width:340px"><div id="montantPrev" class="hint" style="margin-top:8px"></div></div>';
+  if(adm){
+   h+='<div class="box"><h2>🧑‍⚕️ Effectif du personnel</h2><p class="hint">Effectif à enquêter (formulaire « Personnel ») : le tableau de bord compare en temps réel les réponses reçues pendant la période à cet effectif. Renseignez le total, et/ou le détail par structure (nom tel qu\'écrit dans le formulaire).</p>'+
+    '<label class="l" for="effT" style="margin-top:0">Effectif total du personnel</label><input id="effT" inputmode="numeric" value="'+esc(st.effTotal)+'" placeholder="Laissez vide pour utiliser la somme des structures" style="max-width:340px">'+
+    '<div id="effTb" style="margin-top:10px"></div><div class="row"><button class="alt" onclick="addEff()">➕ Ajouter une structure</button></div></div>';
+  }
+  h+='<div class="row" style="margin-bottom:30px"><button class="pri" id="saveBtn" onclick="saveConf()" style="padding:12px 22px">💾 Enregistrer la configuration</button><span class="hint" id="saveMsg" style="margin:0"></span></div>';
+  $('v-conf').innerHTML=h;drawEnqs();drawObj();updatePrev();
+  if(adm){drawSups();drawEff();$('effT').oninput=function(){st.effTotal=this.value;};}
+  $('montant').oninput=function(){st.montant=this.value;updatePrev();};
+  function pp(){var t=[];st.forms.forEach(function(f){var p=Math.round(Number(String(st.plafonds[f]||'').replace(',','.'))||0);if((f==='usagers'||f==='communaute')&&p>0)t.push(p+' '+(FORM_LBL[f]||f));});$('plafPrev').textContent=t.length?'Plafond par jour et par téléphone (tous centres confondus) : '+t.join(' ; ')+'. Au-delà, les questionnaires sont rejetés ; ce téléphone ne peut plus compter pour un autre centre ; un second téléphone du même compte a son propre maximum. Les autres questionnaires (COGECS…) ne sont jamais rejetés.':'Aucun plafond par jour. Les questionnaires COGECS ne sont jamais rejetés.';}
+  document.querySelectorAll('input[data-q]').forEach(function(i){i.oninput=function(){st.quotas[i.getAttribute('data-q')]=this.value;pp();};});if($('montantCentre'))$('montantCentre').oninput=function(){st.montantCentre=this.value;};if($('nbCentres'))$('nbCentres').oninput=function(){st.nbCentres=this.value;};document.querySelectorAll('input[data-p]').forEach(function(i){i.oninput=function(){st.plafonds[i.getAttribute('data-p')]=this.value;pp();};});pp();
+  $('dureeMin').oninput=function(){st.dureeMin=this.value;};$('intervalleMin').oninput=function(){st.intervalleMin=this.value;};
+ }
+ function drawEnqs(){
+  var b=$('enqList');if(!b)return;
+  if(!st.enqs.length){b.innerHTML='<div class="empty">Aucun enquêteur inscrit pour le moment. Ils apparaîtront ici dès leur première connexion.</div>';return;}
+  var l=st.enqs.slice().sort(function(x,y){return String(x.numero).localeCompare(String(y.numero),'fr',{numeric:true});});
+  b.innerHTML='<div class="scroll"><table class="cfgtb"><thead><tr><th style="width:90px">N°</th><th>Prénom</th><th>Nom</th></tr></thead><tbody>'+l.map(function(e){return '<tr><td><b>'+esc(e.numero||'—')+'</b></td><td>'+esc(e.prenom)+'</td><td>'+esc(e.nom)+'</td></tr>';}).join('')+'</tbody></table></div>';
+ }
+ function drawObj(){
+  var b=$('objTb');if(!b)return;
+  var n=st.enqs.length;
+  b.innerHTML='<div class="scroll"><table class="cfgtb"><thead><tr><th>Cible</th><th style="width:150px">Par enquêteur</th><th class="n">Pour les '+n+' inscrit(s)</th></tr></thead><tbody>'+
+   st.forms.map(function(f){var v=Number(st.objGlobal[f]);return '<tr><td><b>'+FORM_LBL[f]+'</b></td><td><input inputmode="numeric" data-f="'+f+'" value="'+esc(st.objGlobal[f]||'')+'" placeholder="0"></td><td class="n" id="objTot-'+f+'">'+(isNaN(v)||st.objGlobal[f]===undefined||st.objGlobal[f]===''?'—':num(v*n))+'</td></tr>';}).join('')+'</tbody></table></div>';
+  b.oninput=function(ev){var t=ev.target;if(t.dataset.f){st.objGlobal[t.dataset.f]=t.value;var v=Number(String(t.value).replace(/\s/g,'')),c=$('objTot-'+t.dataset.f);if(c)c.textContent=(t.value===''||isNaN(v))?'—':num(v*st.enqs.length);updatePrev();}};
+ }
+ function updatePrev(){
+  var e=$('montantPrev');if(!e)return;
+  var m=Number(String(st.montant).replace(/\s/g,'').replace(',','.')),n=st.enqs.length,each=0;
+  st.forms.forEach(function(f){var v=Number(String(st.objGlobal[f]==null?'':st.objGlobal[f]).replace(/\s/g,''));if(v>0)each+=v;});
+  if(st.montant===''||isNaN(m)){e.textContent='';return;}
+  if(!n||!each){e.textContent='Définissez l\'objectif et attendez au moins un enquêteur inscrit pour voir la répartition.';return;}
+  e.innerHTML='Avec <b>'+n+'</b> enquêteur(s) inscrit(s) et un objectif de <b>'+num(each)+'</b> questionnaire(s) chacun : part par enquêteur = <b>'+num(m/n)+' FCFA</b>, soit <b>'+num(m/(n*each),2)+' FCFA</b> par questionnaire.';
+ }
+ function drawSups(){
+  var b=$('supList');if(!b)return;
+  if(!st.sups.length){b.innerHTML='<div class="empty">Aucun compte superviseur d\'activité. Créez-le dans la page Comptes utilisateurs, il apparaîtra ici.</div>';return;}
+  b.innerHTML=st.sups.map(function(s){
+   return '<div class="sup" data-u="'+esc(s.username)+'"><label style="display:flex;align-items:center;gap:8px;flex:1;min-width:200px;cursor:pointer"><input type="checkbox" data-k="as"'+(st.assigned[s.username]?' checked':'')+'><span class="nm"><b>'+esc(s.label)+'</b><small>'+esc(s.username)+(s.active?'':' · désactivé')+'</small></span></label>'+
+    '<button class="alt" data-k="lnk">🔗 Lien</button></div>';
+  }).join('');
+ }
+ document.addEventListener('click',function(ev){
+  var b=ev.target.closest('.sup button[data-k]');if(!b)return;
+  var u=b.closest('.sup').dataset.u,s=st.sups.filter(function(x){return x.username===u;})[0],k=b.dataset.k;
+  if(k==='lnk'){var l=location.href.split('?')[0].split('#')[0]+'?u='+encodeURIComponent(u);if(navigator.clipboard)navigator.clipboard.writeText(l).then(function(){toast('Lien copié');},function(){prompt('Lien :',l);});else prompt('Lien :',l);}
+
+});
+ document.addEventListener('change',function(ev){var c=ev.target;if(c.dataset&&c.dataset.k==='as'){var u=c.closest('.sup').dataset.u;if(c.checked)st.assigned[u]=1;else delete st.assigned[u];}});
+
+ function drawEff(){
+  var b=$('effTb');if(!b)return;
+  if(!st.effRows.length){b.innerHTML='<div class="hint">Aucune structure détaillée.</div>';return;}
+  b.innerHTML='<div class="scroll"><table class="cfgtb"><thead><tr><th>Structure</th><th style="width:130px">Effectif</th><th></th></tr></thead><tbody>'+st.effRows.map(function(r,i){return '<tr><td><input data-s="'+i+'" value="'+esc(r.structure)+'" placeholder="Ex. CS Agbokpa"></td><td><input inputmode="numeric" data-e="'+i+'" value="'+esc(r.effectif)+'"></td><td><button class="dng" data-rm="'+i+'" style="padding:5px 9px">✕</button></td></tr>';}).join('')+'</tbody></table></div>';
+  b.oninput=function(ev){var t=ev.target;if(t.dataset.s!==undefined)st.effRows[+t.dataset.s].structure=t.value;else if(t.dataset.e!==undefined)st.effRows[+t.dataset.e].effectif=t.value;};
+  b.onclick=function(ev){var t=ev.target.closest('button[data-rm]');if(t){st.effRows.splice(+t.dataset.rm,1);drawEff();}};
+ }
+ function addEff(){st.effRows.push({structure:'',effectif:''});drawEff();}
+ /* ---------- Effectif du personnel attendu (superviseur autorisé par l'administrateur) ---------- */
+ var se={total:'',rows:[]};
+ function loadEff(){
+  if(!cur)return;
+  $('v-eff').innerHTML='<div class="box"><div class="empty">Chargement…</div></div>';
+  api('suiviEffGet',{actId:cur}).then(function(r){
+   se.total='';se.rows=[];
+   (r.effectifs||[]).forEach(function(e){if(!e.structure)se.total=String(e.effectif);else se.rows.push({structure:e.structure,effectif:String(e.effectif)});});
+   drawEffTab();
+   if(!data)api('suiviGet',{actId:cur}).then(function(d){data=d;drawEffTab();}).catch(function(){});
+  }).catch(function(e){$('v-eff').innerHTML='';err(e.message);});
+ }
+ function effStructs(){var p=data&&data.personnel;return p&&p.soumis?p.soumis.map(function(x){return x.structure;}):[];}
+ function drawEffTab(){
+  var a=a_(),zs=(a.level==='hopital')?'hôpital':'zone sanitaire',p=data&&data.personnel,h='';
+  h+='<div class="box"><h2>🧑‍⚕️ Effectif du personnel attendu — '+esc(a.name||'')+'</h2><p class="hint">Activité de type <b>'+zs+'</b>. Indiquez l\'<b>effectif total</b> du personnel attendu, puis enregistrez. Dès l\'enregistrement, le <b>point du personnel</b> (effectif, ont répondu, restent à enquêter, taux de participation) est recalculé.</p>'+
+   '<label class="l" for="eeT" style="margin-top:0">Effectif total du personnel</label><input id="eeT" inputmode="numeric" value="'+esc(se.total)+'" placeholder="Ex. 120" style="max-width:340px">'+
+   (se.rows.length?'<p class="hint" style="margin-top:8px">Un détail par structure a été défini par l\'administrateur : il est conservé tel quel.</p>':'')+
+   '<div class="row" style="margin-top:14px"><button class="pri" id="eeSave" onclick="saveEffE()" style="padding:12px 22px">💾 Enregistrer l\'effectif</button><span class="hint" id="eeMsg" style="margin:0"></span></div></div>';
+  if(p&&(p.defini||p.repondu))h+='<div class="box"><h2>Situation actuelle</h2><div class="kpis"><div class="kpi"><b>'+(p.defini?num(p.effectif):'—')+'</b><span>Effectif attendu</span></div><div class="kpi"><b>'+num(p.repondu)+'</b><span>Ont répondu</span></div><div class="kpi"><b>'+(p.defini?num(Math.max(0,p.effectif-p.repondu)):'—')+'</b><span>Restent à enquêter</span></div><div class="kpi"><b>'+(p.taux!=null?num(p.taux,1)+' %':'—')+'</b><span>Participation</span></div></div></div>';
+  $('v-eff').innerHTML=h;drawEffRows();$('eeT').oninput=function(){se.total=this.value;};
+ }
+ function drawEffRows(){
+  var b=$('eeTb');if(!b)return;
+  if(!se.rows.length){b.innerHTML='<div class="hint">Aucune structure détaillée.</div>';return;}
+  b.innerHTML='<div class="scroll"><table class="cfgtb"><thead><tr><th>Structure</th><th style="width:130px">Effectif</th><th></th></tr></thead><tbody>'+se.rows.map(function(r,i){return '<tr><td><input data-s="'+i+'" list="eeDl" value="'+esc(r.structure)+'" placeholder="Ex. CS Agbokpa"></td><td><input inputmode="numeric" data-e="'+i+'" value="'+esc(r.effectif)+'"></td><td><button class="dng" data-rm="'+i+'" style="padding:5px 9px">✕</button></td></tr>';}).join('')+'</tbody></table></div>';
+  b.oninput=function(ev){var t=ev.target;if(t.dataset.s!==undefined)se.rows[+t.dataset.s].structure=t.value;else if(t.dataset.e!==undefined)se.rows[+t.dataset.e].effectif=t.value;};
+  b.onclick=function(ev){var t=ev.target.closest('button[data-rm]');if(t){se.rows.splice(+t.dataset.rm,1);drawEffRows();}};
+ }
+ function addEffE(){se.rows.push({structure:'',effectif:''});drawEffRows();}
+ function fillEffE(){
+  var have={};se.rows.forEach(function(r){have[String(r.structure).trim().toLowerCase()]=1;});var n=0;
+  effStructs().forEach(function(x){if(!have[String(x).trim().toLowerCase()]){se.rows.push({structure:x,effectif:''});n++;}});
+  drawEffRows();toast(n?n+' structure(s) ajoutée(s) : saisissez leur effectif':'Aucune structure à ajouter');
+ }
+ function saveEffE(){
+  var list=[];if(String(se.total).trim()!=='')list.push({structure:'',effectif:se.total});
+  se.rows.forEach(function(r){if(String(r.structure).trim()&&String(r.effectif).trim()!=='')list.push({structure:r.structure,effectif:r.effectif});});
+  if(!list.length){err('Saisissez l\'effectif total du personnel.');return;}
+  var b=$('eeSave');b.disabled=true;
+  api('suiviEffSave',{actId:cur,effectifs:list}).then(function(r){
+   b.disabled=false;if(data)data.personnel=r.personnel;
+   toast('Effectif enregistré');err('');drawEffTab();$('eeMsg').textContent='✅ '+r.lignes+' ligne(s) enregistrée(s) : le point du personnel est à jour.';
+  }).catch(function(e){b.disabled=false;err(e.message);});
+ }
+ function saveConf(){
+  var cf={objGlobal:{},montant:String(st.montant).trim(),dureeMin:String(st.dureeMin).trim(),intervalleMin:String(st.intervalleMin).trim(),tailleCentre:String(st.tailleCentre).trim(),quotas:st.quotas,montantCentre:String(st.montantCentre).trim(),nbCentres:String(st.nbCentres).trim(),plafonds:st.plafonds};
+  st.forms.forEach(function(f){var v=String(st.objGlobal[f]==null?'':st.objGlobal[f]).trim();if(v!=='')cf.objGlobal[f]=v;});
+  if(isAdm()){
+   var eff=[];if(String(st.effTotal).trim()!=='')eff.push({structure:'',effectif:st.effTotal});
+   st.effRows.forEach(function(r){if(String(r.structure).trim()&&String(r.effectif).trim()!=='')eff.push({structure:r.structure,effectif:r.effectif});});
+   cf.supervisors=Object.keys(st.assigned);cf.effectifs=eff;
+  }
+  var b=$('saveBtn');b.disabled=true;
+  api('suiviSave',{actId:cur,cfg:cf}).then(function(r){
+   b.disabled=false;$('saveMsg').textContent='✅ Enregistré : objectif commun pour '+r.objectifs+' cible(s)'+(r.montant!=null?', montant total '+num(r.montant)+' FCFA':'')+(r.superviseurs!=null?', '+r.superviseurs+' superviseur(s)':'')+(r.effectifs!=null?', '+r.effectifs+' ligne(s) d\'effectif':'')+'.';toast('Configuration enregistrée');err('');
+  }).catch(function(e){b.disabled=false;err(e.message);});
+ }
+</script></body></html>

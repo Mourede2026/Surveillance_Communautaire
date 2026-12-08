@@ -1,39 +1,16 @@
 {
-  "name": "SIVEC — Système d’Information et de Veille Épidémiologique Communautaire",
-  "short_name": "SIVEC",
-  "description": "SIVEC : surveillance à base communautaire des épidémies au Bénin (RC, ASCQ, PF CCLS-TP, RCSE, Département, National).",
-  "start_url": "./index.html",
+  "name": "Ets MOUREDE & Associés",
+  "short_name": "Ets MOUREDE",
+  "description": "Enquête de satisfaction des usagers - fonctionne hors-ligne",
+  "id": "./index.html",
+  "start_url": "./Accueil.html",
   "scope": "./",
   "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f4c81",
   "orientation": "any",
-  "background_color": "#FAF6EE",
-  "theme_color": "#0B3D3A",
-  "lang": "fr",
   "icons": [
-    {
-      "src": "assets/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "assets/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "assets/icons/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "assets/icons/apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any"
-    }
-  ],
-  "id": "./index.html"
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
 }

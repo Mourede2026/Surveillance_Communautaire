@@ -1,245 +1,91 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<base target="_top">
-<script>try{if(!location.hash&&!location.search&&!sessionStorage.getItem('acc_seen'))location.replace('Accueil.html');}catch(e){}</script>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Enquêtes de satisfaction - Bénin</title>
-<style>
-  :root{--brand:#0f4c81}
-  *{box-sizing:border-box}
-  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f8;margin:0;padding:20px;color:#1f2937}
-  .wrap{max-width:760px;margin:0 auto}
-  h1{font-size:1.3rem;color:var(--brand);margin:8px 0 4px;text-align:center}
-  p.sub{color:#6b7280;margin:0 0 16px;text-align:center}
-  .view{display:none}.view.on{display:block}
-  .targets{display:grid;gap:14px;margin:12px 0 0}
-  @media (min-width:640px){.targets{grid-template-columns:1fr 1fr}}
-  .card{display:block;background:#fff;border-radius:16px;padding:22px 18px;text-decoration:none;color:#1f2937;box-shadow:0 1px 5px rgba(0,0,0,.08);border-left:8px solid var(--brand);text-align:center;cursor:pointer;border-top:0;border-right:0;border-bottom:0;font:inherit;width:100%}
-  .card:active{transform:scale(.99)}
-  .card .emoji{font-size:2.1rem;display:block;margin-bottom:6px}
-  .card h3{margin:0 0 4px;font-size:1.1rem}
-  .card p{margin:0;color:#6b7280;font-size:.88rem}
-  .card .tag{display:inline-block;margin-top:8px;font-size:.75rem;padding:3px 10px;border-radius:999px;background:#eef3f8;color:var(--brand)}
-  .card .tag.ok{background:#e6f6ee;color:#1a7f4b}
-  .dash{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin:0 0 14px}
-  .dash h2{margin:0 0 6px;font-size:1.05rem}.dash table{width:100%;border-collapse:collapse;font-size:.92rem}.dash th,.dash td{padding:7px 6px;border-bottom:1px solid #eef0f3;text-align:left}.dash .n{text-align:right}.dash .ok{color:#15803d;font-weight:700}.dash .ko{color:#b91c1c;font-weight:700}.dash .hint{font-size:.82rem;color:#6b7280;margin:6px 0 0}
-  .card .cnt{display:inline-block;margin-top:8px;margin-left:6px;font-size:.8rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--brand);color:#fff}
-  .card.admin{border-left-color:#6b7280}
-  .card.off{border-left-color:#c9d0d8;opacity:.6;pointer-events:none}
-  .back{display:inline-block;margin-bottom:6px;color:var(--brand);text-decoration:none;font-size:.9rem;background:none;border:0;cursor:pointer;padding:6px 0;font-family:inherit}
-  .access{background:#fff;border-radius:12px;padding:10px 14px;margin:0 0 4px;font-size:.85rem;color:#4b5563;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-  .access button{background:#fff;border:1px solid var(--brand);color:var(--brand);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:.8rem;font-family:inherit}
-  .access .btns{display:flex;gap:6px}
-
- .idBtn{position:fixed;top:10px;right:10px;width:44px;height:44px;border-radius:50%;background:#fff;border:2px solid #0f4c81;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px rgba(0,0,0,.15);text-decoration:none;z-index:50}
- .idBtn svg{width:26px;height:26px;fill:none;stroke:#0f4c81;stroke-width:1.8}
- .idBtn:focus-visible{outline:3px solid #9cc3e6;outline-offset:2px}
-</style>
-<script src="config.js"></script><script src="sidebar.js"></script><script src="badge.js"></script>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f4c81"><link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connexion — SIVEC</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B3D3A">
+<link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SIVEC">
+<script src="assets/profil-menu.js"></script>
 </head>
 <body>
-<div class="wrap">
-
-  <!-- Accueil : collecte ou administration -->
-  <section class="view" id="v-home">
-    <a class="idBtn" href="Connexion.html" title="M'identifier (administrateur, superviseur…)" aria-label="M'identifier"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></a>
-    <h1>📋 Enquêtes de satisfaction</h1>
-    <p class="sub">Que voulez-vous faire ?</p>
-    <div class="targets">
-      <a class="card" href="Acces.html?scan=1"><span class="emoji">📷</span><h3>Scanner le code QR de mon activité</h3><p>Enquêteur : le scan ouvre directement vos formulaires</p></a>
-      <a class="card needId" href="#niveau"><span class="emoji">📝</span><h3>Collecter des données</h3><p>Enquêter ou soumettre un questionnaire (saisie du code possible)</p></a>
-      <a class="card needId" href="Facture.html"><span class="emoji">🧾</span><h3>Facture et attestation</h3><p>Enquêteur : déposer ma facture (PDF) à la fin de l'activité</p></a>
-    </div>
-  </section>
-
-  <!-- Niveau de collecte -->
-  <section class="view" id="v-niveau">
-    <a class="back" href="#">&larr; Accueil</a>
-    <h1>Niveau de collecte</h1>
-    <p class="sub">Où se fait l'enquête ?</p>
-    <div class="targets">
-      <a class="card" href="#zone"><span class="emoji">🏘️</span><h3>Zone sanitaire</h3><p>Centres de santé : usagers, personnel, COGECS</p></a>
-      <a class="card" href="#hopital"><span class="emoji">🏥</span><h3>Hôpital</h3><p>Usagers, personnel, communauté</p></a>
-    </div>
-  </section>
-
-  <!-- Cibles du niveau choisi -->
-  <section class="view" id="v-cibles">
-    <a class="back" href="#niveau">&larr; Niveau de collecte</a>
-    <h1 id="cTitle"></h1>
-    <p class="sub" id="cSub"></p>
-    <div class="access" id="cAccess"></div>
-    <div class="targets" id="cCards"></div>
-  </section>
-
+<div class="login-wrap">
+  <div class="login-card">
+    <img class="login-logo" src="assets/icons/icon-512.png" alt="SIVEC" width="128" height="128">
+    <h1>SIVEC</h1>
+    <p class="sub">Système d’Information et de Veille Épidémiologique Communautaire<span class="sub-min">Ministère de la Santé — République du Bénin</span></p>
+    <div id="repriseSession" class="reprise" style="display:none"></div>
+    <form id="loginForm">
+      <div class="field">
+        <label>Numéro de téléphone</label>
+        <input type="text" id="telephone" required placeholder="Ex: 97000000">
+      </div>
+      <div class="field">
+        <label>Mot de passe</label>
+        <input type="password" id="motDePasse" required>
+      </div>
+      <button type="submit" class="btn-block">Se connecter</button>
+    </form>
+    <button type="button" id="btnPresentation" class="btn-presentation">▶ Découvrir SIVEC en 30 secondes</button>
+  </div>
 </div>
+<script src="assets/api.js"></script>
+<script src="assets/sivec-intro.js"></script>
 <script>
-  // Un compte connecté autre que l'administrateur n'a rien à faire ici : ses rubriques sont dans le menu de gauche.
-  window.addEventListener('DOMContentLoaded', function(){ try {
-    var s = window.AdmSession ? AdmSession.restore() : null;
-    if (s && s.account.level !== 'admin' && window.NavSide) location.replace(NavSide.home(s.account.level, s.account.droits));
-  } catch (e) {} });
-  // href: null = formulaire pas encore disponible. code: true = code enquêteur requis (le personnel n'en a pas besoin).
-  var LEVELS = {
-    zone: {title: '🏘️ Zone sanitaire', sub: 'Centres de santé', cards: [
-      {e: '👩‍👦', t: 'Usagers (patients)', d: 'Satisfaction des usagers des centres de santé', href: 'FormUsagers.html', code: true, key: 'usagers'},
-      {e: '👩‍⚕️', t: 'Personnel soignant', d: 'Satisfaction du personnel des centres de santé', href: 'FormPersonnels.html', code: false},
-      {e: '👨‍👩‍👧‍👦', t: 'Membre COGECS', d: 'Satisfaction des membres du COGECS', href: 'FormCogecs.html', code: true, key: 'cogecs'}
-    ]},
-    hopital: {title: '🏥 Hôpital', sub: "Hôpital de zone", cards: [
-      {e: '🏥', t: "Usagers de l'hôpital", d: 'Satisfaction des usagers', href: 'FormUsagersHopital.html', code: true, key: 'usagers'},
-      {e: '🩺', t: "Personnel de l'hôpital", d: 'Satisfaction du personnel', href: 'FormPersonnelHopital.html', code: false},
-      {e: '🏘️', t: 'Communauté', d: 'Perception de la communauté', href: 'FormCommunauteHopital.html', code: true, key: 'communaute'}
-    ]}
-  };
-  function $(id){return document.getElementById(id);}
-  function el(tag, cls, html){var n=document.createElement(tag); if(cls)n.className=cls; if(html!==undefined)n.innerHTML=html; return n;}
-
-  function renderCibles(level){
-    var L = LEVELS[level], has = !!getQr(level);
-    // Activité scannée : l'enquêteur doit d'abord s'inscrire (nom, prénom, numéro) avant de collecter
-    var _en = getEnq(level);   // v71 : inscription sur « Facture et attestation » puis admission par l'administrateur
-    if (has && getActivity(level) && !(_en && _en.admis)) { location.replace('Facture.html'); return; }
-    var bk = document.querySelector('#v-cibles a.back'); if (bk) bk.setAttribute('href', (has && getActivity(level)) ? '#' : '#niveau');
-    $('cTitle').textContent = L.title; $('cSub').textContent = L.sub;
-    var acc = $('cAccess'); acc.innerHTML = '';
-    var act = has ? getActivity(level) : null;
-    var left = el('span', '', has ? (act ? '📅 Activité' : '🔑 Code enquêteur actif') + (getQrLabel(level) ? ' — <b></b>' : '') : '🔑 Aucun code enquêteur saisi');
-    if (has && getQrLabel(level)) left.querySelector('b').textContent = getQrLabel(level);
-    var btns = el('span', 'btns');
-    var bs = el('button', '', '📷 Scanner'); bs.onclick = function(){ location.href = 'Acces.html?scan=1&level=' + level + '&next=' + encodeURIComponent('index.html#' + level); }; btns.appendChild(bs);
-    var b1 = el('button', '', has ? 'Changer de code' : 'Saisir le code');
-    b1.onclick = function(){ location.href = 'Acces.html?level=' + level + '&next=' + encodeURIComponent('index.html#' + level); };
-    btns.appendChild(b1);
-    if (has) { var b2 = el('button', '', 'Retirer'); b2.onclick = function(){ clearQr(level); renderCibles(level); }; btns.appendChild(b2); }
-    acc.appendChild(left); acc.appendChild(btns);
-    var box = $('cCards'); box.innerHTML = '';
-    var act2 = has ? getActivity(level) : null;
-    if (act2) {
-      var per = act2.debut || act2.fin ? ' · ' + (act2.debut ? 'du ' + act2.debut : '') + (act2.fin ? ' au ' + act2.fin : '') : '';
-      var info = el('div', 'access', ''); info.style.background = '#e6f6ee'; info.style.color = '#1a7f4b';
-      info.textContent = '📅 ' + act2.name + (act2.cible ? ' — ' + act2.cible : '') + per;
-      box.parentNode.insertBefore(info, box);
-      var old = document.getElementById('actInfo'); if (old) old.parentNode.removeChild(old); info.id = 'actInfo';
-    } else { var o2 = document.getElementById('actInfo'); if (o2) o2.parentNode.removeChild(o2); }
-    // v80 : badge de l'enquêteur (nom, prénom, activité autorisée, cibles), affichable et téléchargeable en image
-    var ob = document.getElementById('badgeBtn'); if (ob) ob.parentNode.removeChild(ob);
-    var enB = getEnq(level);
-    if (act2 && enB && enB.admis && window.Badge) {
-      var bb = el('button', '', '🪪 Mon badge'); bb.id = 'badgeBtn'; bb.type = 'button';
-      bb.style.cssText = 'display:block;width:100%;margin:10px 0 0;padding:12px;border-radius:12px;border:1px solid #0f4c81;background:#fff;color:#0f4c81;font-weight:700;font-size:1rem;cursor:pointer;font-family:inherit';
-      bb.onclick = function(){ Badge.open({ nom: enB.nom, prenom: enB.prenom, numero: enB.numero, activite: act2.name, cible: act2.cible, debut: act2.debut, fin: act2.fin,
-        cibles: L.cards.filter(function(c){ return !(c.code && !activityAllows(act2, c.key)); }).map(function(c){ return c.t; }) }); };
-      box.parentNode.insertBefore(bb, box);
-    }
-    L.cards.forEach(function(c){
-      if (act2 && c.code && !activityAllows(act2, c.key)) return;
-      var a = el(c.href ? 'a' : 'div', 'card' + (c.href ? '' : ' off'));
-      if (c.href) a.href = c.href;
-      var tag = !c.href ? 'Bientôt disponible' : (!c.code ? '✅ Accès libre, sans code' : (has ? '✅ Code saisi' : '🔑 Code requis'));
-      a.innerHTML = '<span class="emoji">' + c.e + '</span><h3>' + c.t + '</h3><p>' + c.d + '</p>' + (c.href ? '<span class="tag' + ((!c.code || has) ? ' ok' : '') + '">' + tag + '</span>' : '<span class="tag">' + tag + '</span>');
-      box.appendChild(a);
-      if (c.href && c.key && act2) { a.setAttribute('data-key', c.key); }
-    });
-    var en = getEnq(level); if (en && act2) loadDash(level, en, L);
+// Animation d'ouverture : film de 30 s au tout premier lancement, puis logo animé (≈ 5 s) une fois par session.
+(function () {
+  var reduit = false, vu = false, dejaVu = false;
+  try { reduit = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  try { vu = !!localStorage.getItem('sivec_film_vu'); dejaVu = !!sessionStorage.getItem('sivec_splash'); } catch (e) {}
+  function marquerVu(mode) { if (mode === 'film') { try { localStorage.setItem('sivec_film_vu', '1'); } catch (e) {} } }
+  var bouton = document.getElementById('btnPresentation');
+  if (bouton) bouton.onclick = function () { SivecIntro.ouvrir({ mode: 'film', onFin: marquerVu }); };
+  if (!dejaVu && !reduit && window.SivecIntro) {
+    try { sessionStorage.setItem('sivec_splash', '1'); } catch (e) {}
+    SivecIntro.ouvrir({ mode: vu ? 'logo' : 'film', onFin: marquerVu });
   }
-  // Tableau de bord de l'enquêteur : par cible, questionnaires validés, rejetés et reste à atteindre (+ réponses encore en attente sur l'appareil)
-  function pendingOf(qk){ try { return JSON.parse(localStorage.getItem('queue_' + qk) || '[]').length; } catch (e) { return 0; } }
-  function loadDash(level, en, L){
-    var box = $('cDash'); if (!box) { box = el('div', 'dash'); box.id = 'cDash'; $('cCards').parentNode.insertBefore(box, $('cCards')); }
-    var ck = 'dash_' + en.id; 
-    function draw(r){
-      var rows = '', per = '', assoc = (r.principal === false);
-      L.cards.forEach(function(c){
-        if (!c.key || !r.cibles[c.key]) return;
-        var x = r.cibles[c.key], pend = pendingOf(c.key + (level === 'hopital' ? '_hopital' : ''));
-        rows += '<tr><td>' + c.t + (pend ? '<br><small>⏳ ' + pend + ' en attente d\'envoi</small>' : '') + '</td><td class="n ok">' + x.valides + '</td><td class="n ko">' + x.rejetes + '</td>' + ((r.modeCentre || r.principal === false) ? '' : '<td class="n">' + (x.objectif === null ? '—' : x.objectif) + '</td><td class="n"><b>' + (x.reste === null ? '—' : x.reste) + '</b></td>') + '</tr>';
-        var card = document.querySelector('#cCards [data-key="' + c.key + '"]');
-        if (card) { var sp = card.querySelector('.cnt'); if (!sp) { sp = el('span', 'cnt', ''); card.appendChild(sp); } sp.textContent = '✅ ' + x.valides + ' validé' + (x.valides > 1 ? 's' : '') + (x.rejetes ? ' · ❌ ' + x.rejetes + ' rejeté' + (x.rejetes > 1 ? 's' : '') : ''); }
-      });
-      if (r.debut || r.fin) per = 'Période de collecte : ' + (r.debut ? 'du ' + r.debut : '') + (r.fin ? ' au ' + r.fin : '') + (r.joursRestants !== null ? ' · ' + r.joursRestants + ' jour(s) restant(s)' : '');
-      var rules = ''; // les critères de validité ne sont jamais affichés aux enquêteurs
-      var rj = (r.rejDuree || r.rejInterv || r.rejPlafond) ? '<p class="hint">Les questionnaires rejetés sont enregistrés mais ne comptent pas pour votre objectif.</p>' : '';
-      var pl = '';
-      if (r.plafonds) {
-        var LBp = {usagers: 'Usagers', communaute: 'Communauté'};
-        var ps = Object.keys(r.plafonds).filter(function(k){ return r.plafonds[k] > 0; }).map(function(k){ return (LBp[k] || k) + ' : <b>' + r.plafonds[k] + '</b>'; });
-        if (ps.length) pl = '<p class="hint" style="background:#eef6ff;border-radius:10px;padding:10px 12px"><b>📌 Maximum de questionnaires par jour</b> (par téléphone' + (r.niveau === 'hopital' ? '' : ', tous centres confondus') + ') : ' + ps.join(' · ') + '.<br><small>Au-delà de ce maximum, les questionnaires sont enregistrés mais ne comptent plus pour votre objectif.</small></p>';
-      }
-      var ctr = '';
-      if (r.centres && r.centres.length) {
-        var LB = {usagers: 'Usagers', cogecs: 'COGECS', communaute: 'Communauté'};
-        ctr = '<h2 style="margin-top:14px">🏥 Mes centres enquêtés (' + r.centres.length + ')</h2><table><thead><tr><th>Centre</th><th>Avancement (validés / quota)</th><th class="n">Montant</th></tr></thead><tbody>' +
-          r.centres.map(function(c){ return '<tr><td>' + c.centre + (c.complet ? '<br><small style="color:#1a7f4b">✅ Score du centre atteint</small>' : '') + (c.paye ? '<br><small style="color:#1a7f4b">💰 Payé</small>' : '') + '</td><td>' + Object.keys(c.cibles).map(function(k){ var x = c.cibles[k]; return (LB[k] || k) + ' : ' + x.valides + ' faits par moi<br><small style="color:#6b7280">centre : ' + Math.min(x.centre, x.quota) + '/' + x.quota + '</small>'; }).join('<br>') + '</td><td class="n">' + c.montant + ' FCFA</td></tr>'; }).join('') +
-          '</tbody></table><p class="hint">Gain à ce jour : <b>' + (r.gain || 0) + ' FCFA</b>. Votre total final dépend du nombre de centres que vous aurez faits : chaque centre complet rapporte ' + r.montantCentre + ' FCFA ; au-delà du quota, le surplus n\'est pas payé.</p>';
-      }
-      var telH = '';
-      if (r.tel && !assoc) {
-        var T = r.tel, LBt = {usagers: 'Usagers', cogecs: 'COGECS', communaute: 'Communauté'}, fdt = function(v){ try { return v ? new Date(v).toLocaleString('fr-FR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '—'; } catch (e) { return '—'; } };
-        var trows = Object.keys(T.byForm || {}).map(function(k){ var x = T.byForm[k]; return '<tr><td>' + (LBt[k] || k) + '</td><td class="n ok">' + x.valid + '</td><td class="n ko">' + x.rej + '</td></tr>'; }).join('');
-        var tctr = (T.centres || []).map(function(c){ return '<tr><td>' + c.centre + '</td><td>' + Object.keys(c.cibles || {}).map(function(k){ var x = c.cibles[k]; return (LBt[k] || k) + ' : ' + x.valid + ' / ' + x.total; }).join('<br>') + '</td></tr>'; }).join('');
-        telH = '<h2 style="margin-top:14px">📱 Ce téléphone' + (T.n ? ' (n° ' + T.n + ')' : '') + ' <small style="color:#6b7280">…' + T.code + '</small></h2>' +
-          '<p class="hint">Aujourd\'hui : <b>' + T.today.valid + '</b> validé(s)' + (T.today.rej ? ' · ' + T.today.rej + ' rejeté(s)' : '') + ' · Depuis le début : <b>' + T.valid + '</b> validé(s) sur ' + T.total + ' reçu(s)<br>Première saisie : ' + fdt(T.first) + ' · Dernière saisie : ' + fdt(T.last) + '</p>' +
-          (trows ? '<table><thead><tr><th>Cible</th><th class="n">Validés</th><th class="n">Rejetés</th></tr></thead><tbody>' + trows + '</tbody></table>' : '<p class="hint">Aucun questionnaire envoyé depuis ce téléphone.</p>') +
-          (tctr ? '<table><thead><tr><th>Centre</th><th>Validés / reçus</th></tr></thead><tbody>' + tctr + '</tbody></table>' : '') +
-          '<p class="hint">Vous êtes sur le téléphone principal : le tableau « Mon tableau de bord » ci-dessus regroupe le travail de tous vos téléphones. Un téléphone associé ne voit que son propre travail et ne peut rien modifier.</p>';
-      }
-      box.innerHTML = (assoc ? '<h2>📊 Mon travail sur ce téléphone</h2><p class="hint" style="background:#eef6ff;border-radius:10px;padding:10px 12px">🔗 Ce téléphone est <b>associé</b> à votre compte : vous voyez ici uniquement les questionnaires faits avec ce téléphone. Le téléphone principal (le premier connecté) voit le travail de tous vos téléphones, et seul lui peut modifier le compte.</p>' : '<h2>📊 Mon tableau de bord</h2>') + (per ? '<p class="hint">' + per + '</p>' : '') + '<table><thead><tr><th>Cible</th><th class="n">Validés</th><th class="n">Rejetés</th>' + ((r.modeCentre || r.principal === false) ? '' : '<th class="n">Objectif</th><th class="n">Reste à atteindre</th>') + '</tr></thead><tbody>' + rows + '</tbody></table>' + pl + (rules ? '<p class="hint">' + rules + '</p>' : '') + rj + ctr + telH;
-    }
-
-    function payBox(r){
-      var pb = $('cPay'); if (!pb) { pb = el('div', 'dash'); pb.id = 'cPay'; var d0 = $('cDash'); d0.parentNode.insertBefore(pb, d0); }
-      var h = '';
-      if (r.paiement) h += '<div style="background:#e6f6ee;border-radius:12px;padding:12px 14px;margin-bottom:10px;color:#1a7f4b"><b>✅ Paiement effectué</b><br>' + Number(r.paiement.montant).toLocaleString('fr-FR') + ' FCFA ont été envoyés par MTN MoMo au ' + r.paiement.momo + ' (' + new Date(r.paiement.date).toLocaleDateString('fr-FR') + ').</div>';
-      if (r.momo) h += '<p class="hint">📱 Mon numéro MTN MoMo : <b>' + r.momo + '</b> <a href="#" id="momoEdit">Modifier</a></p>';
-      else h += '<div style="background:#fff4e5;border-radius:12px;padding:12px 14px;margin-bottom:10px;color:#7a4a00"><b>📱 Ajoutez votre numéro MTN MoMo</b> (8 chiffres, sans le 01) pour recevoir votre paiement.</div>';
-      h += '<div id="momoForm" style="' + (r.momo ? 'display:none;' : '') + 'margin-bottom:10px"><input id="momoIn" type="tel" inputmode="numeric" maxlength="12" placeholder="Ex. 97000000" style="padding:10px;border:1px solid #cbd5e1;border-radius:10px;width:180px"> <button id="momoSave" style="padding:10px 14px;border:0;border-radius:10px;background:#0f4c81;color:#fff">Enregistrer</button> <span id="momoMsg" class="hint"></span></div>';
-      pb.innerHTML = h;
-      var ed = $('momoEdit'); if (ed) ed.onclick = function(e){ e.preventDefault(); $('momoForm').style.display = 'block'; };
-      $('momoSave').onclick = function(){
-        var m = $('momoIn').value.replace(/[\s.\-]/g, '');
-        if (!/^\d{8}$/.test(m)) { $('momoMsg').textContent = '8 chiffres exactement, sans le 01.'; return; }
-        $('momoMsg').textContent = 'Enregistrement…';
-        callApi('setMomo', {code: getQr(level), id: en.id, momo: m}).then(function(x){
-          if (x && x.ok) { try { localStorage.setItem('momo_last', m); } catch (e) {} r.momo = x.momo; payBox(r); } else $('momoMsg').textContent = (x && x.error) || 'Échec.';
-        }).catch(function(){ $('momoMsg').textContent = 'Connexion impossible.'; });
-      };
-    }
-    var cached = null; try { cached = JSON.parse(localStorage.getItem(ck) || 'null'); } catch (e) {}
-    if (cached) draw(cached); else box.innerHTML = '<h2>📊 Mon tableau de bord</h2><p class="hint">Chargement…</p>';
-    if (!navigator.onLine) return;
-    callApi('myCounts', {code: getQr(level), id: en.id, dev: (typeof getDeviceId === 'function') ? getDeviceId() : ''}).then(function(r){
-      if (r && r.ok && r.cibles) { try { localStorage.setItem(ck, JSON.stringify(r)); } catch (e) {} draw(r); if (r.principal === false) { var pb0 = $('cPay'); if (pb0) pb0.innerHTML = ''; } else payBox(r);
-        if (r.appareil && r.appareil !== 'OK') box.insertAdjacentHTML('afterbegin', '<p class="hint" style="background:#fff4e5;border-radius:10px;padding:10px 12px;color:#7a4a00"><b>📱 ' + (r.appareil === 'REFUSE' ? 'Téléphone refusé par l\'administrateur.' : 'Téléphone en attente d\'autorisation.') + '</b> ' + (r.appareil === 'REFUSE' ? 'Utilisez l\'un de vos 2 téléphones autorisés.' : 'Ce téléphone n\'est pas encore autorisé : un enquêteur ne peut utiliser que 2 téléphones. La demande a été envoyée à l\'administrateur ; vos réponses restent enregistrées sur ce téléphone et seront envoyées dès qu\'il aura accepté.') + '</p>'); }
-    }).catch(function(){});
-  }
-  // Première ouverture, personne d'identifié : seul le bouton « Scanner le code QR de mon activité » est proposé.
-  // Les autres rubriques apparaissent après le scan (ou pour l'administrateur connecté, qui n'a pas besoin de scanner).
-  function identified(){
-    try { var s = window.AdmSession ? AdmSession.restore() : null; if (s) return true; } catch (e) {}
-    try { return !!(getQr('zone') || getQr('hopital') || localStorage.getItem('fact_code')); } catch (e) { return false; }
-  }
-  function route(){
-    var h = (location.hash || '').replace('#', '');
-    var ok = identified();
-    Array.prototype.forEach.call(document.querySelectorAll('.needId'), function(a){ a.style.display = ok ? '' : 'none'; });
-    if (!ok && h) { location.replace('#'); return; }
-    ['home', 'niveau', 'cibles'].forEach(function(v){ $('v-' + v).classList.remove('on'); });
-    // Activité déjà scannée sur un seul niveau : on va directement à ses cibles, sans redemander zone ou hôpital
-    if (h === 'niveau') {
-      var lv = ['zone', 'hopital'].filter(function(l){ return getQr(l) && getActivity(l); });
-      if (lv.length === 1) { location.replace('#' + lv[0]); return; }
-    }
-    if (h === 'niveau') $('v-niveau').classList.add('on');
-    else if (LEVELS[h]) { renderCibles(h); $('v-cibles').classList.add('on'); }
-    else $('v-home').classList.add('on');
-    window.scrollTo(0, 0);
-  }
-  window.addEventListener('hashchange', route); route();
+})();
 </script>
+<script>
+// Session déjà ouverte sur cet appareil : on peut reprendre sans mot de passe, et SANS connexion internet
+// (mode hors connexion : consultation des données déjà chargées, et notification pour le relais communautaire).
+(function () {
+  try {
+    const u = Session.getUser(), t = Session.getToken();
+    const dest = { RC: 'rc.html', ASCQ: 'ascq.html', PF_CNLS_TP: 'pf.html', RCSE: 'rcse.html', DEPARTEMENT: 'departement.html', NATIONAL: 'national.html' }[u && u.Role];
+    if (!u || !t || !dest) return;
+    const zone = document.getElementById('repriseSession');
+    zone.style.display = '';
+    zone.innerHTML = '<div class="reprise-nom">Session ouverte : <b>' + escHtml((u.Prenom || '') + ' ' + (u.Nom || '')) + '</b></div>' +
+      '<button type="button" class="btn-block" id="btnReprise">Continuer' + (navigator.onLine === false ? ' (hors connexion)' : '') + '</button>' +
+      '<div class="petit reprise-ou">ou connectez-vous avec un autre compte :</div>';
+    document.getElementById('btnReprise').onclick = () => { window.location.href = dest; };
+    if (navigator.onLine === false) window.location.replace(dest); // pas de réseau : impossible de se connecter, on reprend directement
+  } catch (e) { /* page de connexion normale */ }
+})();
+try { const pf = sessionStorage.getItem('scb_prefill'); if (pf) { document.getElementById('telephone').value = pf; sessionStorage.removeItem('scb_prefill'); } } catch (e) {}
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const telephone = document.getElementById('telephone').value.trim();
+  const motDePasse = document.getElementById('motDePasse').value;
+  try {
+    const data = await Api.call('login', { telephone, motDePasse });
+    Session.setSession(data.token, data.user);
+    const dest = { RC: 'rc.html', ASCQ: 'ascq.html', PF_CNLS_TP: 'pf.html', RCSE: 'rcse.html', DEPARTEMENT: 'departement.html', NATIONAL: 'national.html' }[data.user.Role];
+    window.location.href = dest || 'index.html';
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+</script>
+<script src="assets/pwa-register.js"></script>
 </body>
 </html>
